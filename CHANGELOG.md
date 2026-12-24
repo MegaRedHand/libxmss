@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- X-032: with AVX2, a signature on its own is verified with one-lane code where the hashes depend on each
+  other: 37.1 to 29.3 us. Before it was slower than leanVM. On a Ryzen 5 3600, one thread, against leanVM:
+  key generation 34.3 and 49.4 us a leaf, signing 10.1 and 64.3 ms, verification 29.3 and 33.0 us, and
+  17.7 us a signature in batches of 64. Provisional: other programs ran on the other cores
+  (`RAYON_NUM_THREADS=1 taskset -c 11 bench`, both built for `x86-64-v3`).
+- X-063: the models of the AVX2 kernel's instructions agree with that CPU on 41,472 runs, and the tests pass
+  on it. The AVX-512 ones have only run under Miri.
 - X-066: an hour of fuzzing for each target, on Arm, finds nothing: 384,050 runs of `verify` and `verify_batch`
   on every engine against the scalar one, and 16,054 sequences of calls to a signer.
 - X-064: Miri finds no undefined behaviour in the scalar, AVX2 and AVX-512 engines; it cannot run the Arm

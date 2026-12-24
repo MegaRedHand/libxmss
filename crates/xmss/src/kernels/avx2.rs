@@ -78,4 +78,4 @@ impl Lane for __m256i {
     }
 }
 
-entry_points!(__m256i, "avx2");
+entry_points!(__m256i, u64, "avx2");

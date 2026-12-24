@@ -78,10 +78,58 @@ theorem run_verify (pk m sig d : Bytes) (h1 : pk.length = 40) (h2 : m.length = 4
     simp
 
 include K in
+theorem roots_loop.spec (n : ℕ) (v : Array S 3#usize)
+    (out : Array (Array Std.U64 3#usize) 8#usize) (k : Std.Usize) (hn : k.val + n = K.width)
+    (ho : ∀ l < k.val, ∀ g, K.Holds v l g → Holds out.val[l]! g) :
+    lanes.roots_loop L v out k ⦃ r => ∀ l < K.width, ∀ g, K.Holds v l g → Holds r.val[l]! g ⦄ := by
+  have h8 := K.width_le
+  induction n generalizing out k with
+  | zero =>
+    rw [lanes.roots_loop]
+    refine WP.spec_bind K.WIDTH fun w hw ↦ ?_
+    rw [ite_eq_right (by scalar_tac), WP.spec_ok]
+    rwa [show k.val = K.width by omega] at ho
+  | succ n ih =>
+    rw [lanes.roots_loop]
+    refine WP.spec_bind K.WIDTH fun w hw ↦ ?_
+    rw [ite_eq_left (by scalar_tac)]
+    refine WP.spec_bind (lane_any.spec K v k (by omega)) fun a ha ↦ ?_
+    refine WP.spec_bind (update.spec out k a (by simp; omega)) fun out1 ho1 ↦ ?_
+    refine WP.spec_bind (UScalar.add_spec (by scalar_tac)) fun k1 hk1 ↦ ?_
+    have hk1 : k1.val = k.val + 1 := by simpa using hk1
+    exact ih out1 k1 (by omega)
+      (fill (f := fun l a ↦ ∀ g, K.Holds v l g → Holds a g) ho1 hk1 ha ho)
+
+include K in
+/-- The root of each claim, on any kernel that has a lane for it. -/
+theorem roots.spec (claims : Slice lanes.Claim) (h0 : 0 < claims.length) (c : lanes.Chains)
+    (count : Std.Usize) (hc : count.val = claims.length) (h : claims.length ≤ K.width) :
+    lanes.roots L claims c count ⦃ r => ∀ k < claims.length, ∀ (P path : Bytes) (f : ℕ → Bytes),
+      Holds (claims.val[k]!).key.p P →
+      (∀ z < 32, Holds (claims.val[k]!).path.val[z]! (Wots.chunk path z)) →
+      (∀ i < 80, Holds c.values.val[80 * k + i]! (f i)) →
+      Holds r.val[k]! ((List.range' 0 32).foldl (climbStep P path (claims.val[k]!).key.e.val)
+        (run (Spec.th P (Spec.adrs Spec.WOTS_PK (claims.val[k]!).key.e.val)
+          ((List.range 80).map f).flatten))) ⦄ := by
+  have h8 := K.width_le
+  rw [lanes.roots]
+  refine WP.spec_bind (load_keys.spec K claims h0) ?_
+  rintro ⟨p, e⟩ hpe
+  refine WP.spec_bind (leaves_of_ends.spec K p e c count (by omega)) fun a ha ↦ ?_
+  refine WP.spec_bind (lanes_climb_loop.spec K 32 p claims h0 a 0#u32 (by simp)) fun v hv ↦ ?_
+  refine WP.spec_mono (roots_loop.spec K K.width v _ 0#usize (by simp) fun l hl ↦ by simp at hl)
+    fun r hr k hk P path f hP hpath hf ↦ ?_
+  have hw : k < K.width := by omega
+  obtain ⟨p1, p2⟩ := hpe k hw hk
+  exact hr k hw _ (hv k hw hk _ _ _ (p1 _ hP) hpath
+    (ha k hw (by omega) _ _ f (by scalar_tac) (p1 _ hP) p2 hf))
+
+include K in
 /-- The engine's verdict on each claim is the specification's. -/
-theorem lanes_verify.spec (claims : Slice lanes.Claim) (h0 : 0 < claims.length)
+theorem lanes_verify.spec {T : Type} [Inhabited T] {M : kernels.Lane T} (K1 : Lawful M)
+    (claims : Slice lanes.Claim) (h0 : 0 < claims.length)
     (h : claims.length ≤ K.width) :
-    lanes.verify L claims ⦃ r => ∀ k (hk : k < claims.length), ∀ pk m sig : Slice Std.U8,
+    lanes.verify L M claims ⦃ r => ∀ k (hk : k < claims.length), ∀ pk m sig : Slice Std.U8,
       lanes.Claim.new pk m sig = ok (some claims.val[k]) →
       r.val[k]! = run (Spec.verify (bytes pk.val) (bytes m.val) (bytes sig.val)) ⦄ := by
   have h8 := K.width_le
@@ -99,12 +147,20 @@ theorem lanes_verify.spec (claims : Slice lanes.Claim) (h0 : 0 < claims.length)
     rw [hto, repeat_get _ _ _ (by simpa using hi)]
   refine WP.spec_bind (advance.spec K keys c claims.len (by omega) fun i hi ↦ by
     rw [h3 i hi]; simp) fun c2 hc2 ↦ ?_
-  refine WP.spec_bind (load_keys.spec K claims h0) ?_
-  rintro ⟨p, e⟩ hpe
-  refine WP.spec_bind (leaves_of_ends.spec K p e c2 claims.len (by omega)) fun a ha ↦ ?_
-  refine WP.spec_bind (lanes_climb_loop.spec K 32 p claims h0 a 0#u32 (by simp))
-    fun roots hroots ↦ ?_
-  refine WP.spec_mono (verify_loop1.spec K claims.length claims claims.len hc h valid roots valid
+  refine WP.spec_bind (Pₘ := fun roots ↦ ∀ k < claims.length, ∀ (P path : Bytes) (f : ℕ → Bytes),
+      Holds (claims.val[k]!).key.p P →
+      (∀ z < 32, Holds (claims.val[k]!).path.val[z]! (Wots.chunk path z)) →
+      (∀ i < 80, Holds c2.values.val[80 * k + i]! (f i)) →
+      Holds roots.val[k]! ((List.range' 0 32).foldl (climbStep P path (claims.val[k]!).key.e.val)
+        (run (Spec.th P (Spec.adrs Spec.WOTS_PK (claims.val[k]!).key.e.val)
+          ((List.range 80).map f).flatten)))) ?_ fun roots hroots ↦ ?_
+  · by_cases h1 : claims.len = 1#usize
+    · rw [ite_eq_left h1]
+      have := Nat.pos_of_dvd_of_pos K1.width_dvd (by decide)
+      exact roots.spec K1 claims h0 c2 claims.len hc (by scalar_tac)
+    · rw [ite_eq_right h1]
+      exact roots.spec K claims h0 c2 claims.len hc h
+  refine WP.spec_mono (verify_loop1.spec claims.length claims claims.len hc (by omega) valid roots valid
     0#usize (by simp) (fun l hl ↦ by simp at hl) fun _ _ ↦ rfl) fun r hans k hk pk m sig hnew ↦ ?_
   have hcl : Claims claims.val[k]! (bytes pk.val) (bytes m.val) (bytes sig.val) := by
     have := Claim.new.full pk m sig
@@ -119,10 +175,8 @@ theorem lanes_verify.spec (claims : Slice lanes.Claim) (h0 : 0 < claims.length)
   by_cases hs : digitSum (d k) = 160
   · rw [ite_eq_left hs]
     refine n2 (by rw [hready.valid, decide_eq_true hs]) _ _ ?_ hcl.root
-    obtain ⟨p1, p2⟩ := hpe k hw hk
-    have hlt : (claims.val[k]!).key.e.val < 2 ^ 32 := by scalar_tac
-    have := hroots k hw hk _ _ _ (p1 _ hcl.p) hcl.path (ha k hw (by omega) _ _
-      (sigEnd (bytes pk.val) (bytes sig.val) (d k)) hlt (p1 _ hcl.p) p2 fun i hi ↦ ?_)
+    have := hroots k hk _ _ (sigEnd (bytes pk.val) (bytes sig.val) (d k)) hcl.p hcl.path
+      fun i hi ↦ ?_
     · rw [hcl.e] at this
       exact this
     · obtain ⟨q1, q2⟩ := hready.chains hs i hi

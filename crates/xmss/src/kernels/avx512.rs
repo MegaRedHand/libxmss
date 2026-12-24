@@ -77,4 +77,4 @@ impl Lane for __m512i {
     }
 }
 
-entry_points!(__m512i, "avx512f");
+entry_points!(__m512i, __m512i, "avx512f");

@@ -19,7 +19,7 @@ path is proven in Lean to return exactly what the
 - **X-068:** done on a local branch of `orb-devnet-1`: same keys, signatures and key files as leanVM, and
   its tests pass. It cannot be pushed while this repository is private. `pq-devnet-5` first needs leanVM
   0.26. A signer keeps 48 KiB for each key, which may be too much for thousands of validators.
-- **Waiting for the owner:** an x86-64 machine with AVX-512, for X-063 and for the benchmarks of X-012.
+- **Waiting for the owner:** a CPU with AVX-512, for the rest of X-063 and for X-031; and going public.
 
 ## Priorities
 

@@ -8,7 +8,7 @@ use crate::keccak::RC;
 /// The engine's functions compiled for one kernel. Calling them is sound only on a CPU that has it.
 #[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
 macro_rules! entry_points {
-    ($lane:ty, $feature:literal) => {
+    ($lane:ty, $single:ty, $feature:literal) => {
         #[target_feature(enable = $feature)]
         pub(crate) fn subtree(p: &Hash, seed: &Seed, first: u32, height: u32, tree: &mut Tree) {
             lanes::subtree::<$lane>(p, seed, first, height, tree)
@@ -26,7 +26,7 @@ macro_rules! entry_points {
 
         #[target_feature(enable = $feature)]
         pub(crate) fn verify(claims: &[Claim]) -> [bool; 8] {
-            lanes::verify::<$lane>(claims)
+            lanes::verify::<$lane, $single>(claims)
         }
     };
 }

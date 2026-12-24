@@ -180,22 +180,20 @@ theorem same.spec (a b : Array Std.U64 3#usize) : lanes.same a b ⦃ r => r = de
     rw [hx, ← h0, ← h0']
     exact fun h ↦ e0 h.1
 
-/-- What `verify` answers for a claim that was `valid` before and leads to the root in lane `k`. -/
-def Verdict (roots : Array S 3#usize) (claim : lanes.Claim) (valid : Bool) (k : ℕ) (r : Bool) :
+/-- What `verify` answers for a claim that was `valid` before and leads to the root `k`. -/
+def Verdict (roots : Array (Array Std.U64 3#usize) 8#usize) (claim : lanes.Claim) (valid : Bool) (k : ℕ) (r : Bool) :
     Prop :=
-  (valid = false → r = false) ∧ (valid = true → ∀ g h, K.Holds roots k g → Holds claim.root h →
+  (valid = false → r = false) ∧ (valid = true → ∀ g h, Holds roots.val[k]! g → Holds claim.root h →
     r = (g == h))
 
-include K in
 theorem verify_loop1.spec (n : ℕ) (claims : Slice lanes.Claim) (count : Std.Usize)
-    (hc : count.val = claims.length) (hw : claims.length ≤ K.width) (valid : Array Bool 8#usize)
-    (roots : Array S 3#usize) (v : Array Bool 8#usize) (k : Std.Usize)
+    (hc : count.val = claims.length) (hw : claims.length ≤ 8) (valid : Array Bool 8#usize)
+    (roots : Array (Array Std.U64 3#usize) 8#usize) (v : Array Bool 8#usize) (k : Std.Usize)
     (hk : k.val + n = claims.length)
-    (hr : ∀ l < k.val, Verdict K roots claims.val[l]! valid.val[l]! l v.val[l]!)
+    (hr : ∀ l < k.val, Verdict roots claims.val[l]! valid.val[l]! l v.val[l]!)
     (hf : ∀ l, k.val ≤ l → v.val[l]! = valid.val[l]!) :
-    lanes.verify_loop1 L claims count v roots k ⦃ r =>
-      ∀ l < claims.length, Verdict K roots claims.val[l]! valid.val[l]! l r.val[l]! ⦄ := by
-  have h8 := K.width_le
+    lanes.verify_loop1 claims count v roots k ⦃ r =>
+      ∀ l < claims.length, Verdict roots claims.val[l]! valid.val[l]! l r.val[l]! ⦄ := by
   induction n generalizing v k with
   | zero =>
     rw [lanes.verify_loop1, ite_eq_right (by scalar_tac), WP.spec_ok]
@@ -205,7 +203,7 @@ theorem verify_loop1.spec (n : ℕ) (claims : Slice lanes.Claim) (count : Std.Us
     rw [lanes.verify_loop1, ite_eq_left (by scalar_tac)]
     refine WP.spec_bind (index.spec v k (by simp; omega)) fun b hb ↦ ?_
     rw [hf _ le_rfl] at hb
-    refine WP.spec_bind (Pₘ := Verdict K roots claims.val[k.val]! valid.val[k.val]! k.val) ?_
+    refine WP.spec_bind (Pₘ := Verdict roots claims.val[k.val]! valid.val[k.val]! k.val) ?_
       fun b1 hb1 ↦ ?_
     · rw [← hb]
       cases b with
@@ -214,17 +212,17 @@ theorem verify_loop1.spec (n : ℕ) (claims : Slice lanes.Claim) (count : Std.Us
         exact ⟨fun _ ↦ rfl, fun h ↦ by simp at h⟩
       | true =>
         rw [ite_eq_left rfl]
-        refine WP.spec_bind (lane_any.spec K roots k (by omega)) fun a ha ↦ ?_
+        refine WP.spec_bind (index.spec roots k (by simp; omega)) fun a ha ↦ ?_
         refine WP.spec_bind (slice_index.spec claims k hkc) fun c hc ↦ ?_
         refine WP.spec_mono (same.spec a c.root) fun r hr ↦
           ⟨fun h ↦ by simp at h, fun _ g h hg hh ↦ ?_⟩
         rw [← hc] at hh
-        rw [hr, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, Holds.eq_iff (ha g hg) hh]
+        rw [hr, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, Holds.eq_iff (by rw [ha]; exact hg) hh]
     refine WP.spec_bind (update.spec v k b1 (by simp; omega)) fun v1 hv1 ↦ ?_
     refine WP.spec_bind (UScalar.add_spec (by scalar_tac)) fun k1 hk1 ↦ ?_
     have hk1 : k1.val = k.val + 1 := by simpa using hk1
     refine ih v1 k1 (by omega) (fill
-      (f := fun l a ↦ Verdict K roots claims.val[l]! valid.val[l]! l a) hv1 hk1 hb1 hr)
+      (f := fun l a ↦ Verdict roots claims.val[l]! valid.val[l]! l a) hv1 hk1 hb1 hr)
       fun l hl ↦ ?_
     rw [hv1, ite_eq_right (by omega)]
     exact hf l (by omega)

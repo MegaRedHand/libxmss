@@ -67,8 +67,9 @@ theorem Engine.verify.spec (k : dispatch.Engine) (claims : Slice lanes.Claim)
   obtain ⟨S, _, L, K, hk⟩ := Engine.cases k
   obtain ⟨w, hw, hw'⟩ := exists_ok hk.width
   rw [hw, WP.spec_ok] at h
-  rw [hk.verify claims w hw h0 h]
-  exact lanes_verify.spec K claims h0 (hw' ▸ h)
+  obtain ⟨T, _, M, K1, hv⟩ := hk.verify
+  rw [hv claims w hw h0 h]
+  exact lanes_verify.spec K K1 claims h0 (hw' ▸ h)
 
 /-- Without claims, or with more than an engine verifies at a time, it accepts none. -/
 theorem Engine.verify.refuses (k : dispatch.Engine) (claims : Slice lanes.Claim)

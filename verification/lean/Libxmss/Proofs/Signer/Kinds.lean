@@ -35,8 +35,10 @@ structure Runs {S : Type} (k : dispatch.Engine) (L : kernels.Lane S) (K : Lawful
   search : ∀ block r «from» «to»,
     dispatch.Engine.search k block r «from» «to» = lanes.search L block r «from» «to»
   «open» : ∀ p seed e x, dispatch.Engine.open k p seed e x = lanes.open L p seed e x
-  verify : ∀ claims w, dispatch.Engine.width k = ok w → 0 < claims.length → claims.length ≤ w.val →
-    dispatch.Engine.verify k claims = lanes.verify L claims
+  /-- `M` is the kernel for a claim on its own. -/
+  verify : ∃ (T : Type) (_ : Inhabited T) (M : kernels.Lane T) (_ : Lawful M), ∀ claims w,
+    dispatch.Engine.width k = ok w → 0 < claims.length → claims.length ≤ w.val →
+      dispatch.Engine.verify k claims = lanes.verify L M claims
 
 /-- Every engine is the generic code over a lawful kernel. -/
 theorem Engine.cases (k : dispatch.Engine) :
@@ -46,13 +48,15 @@ theorem Engine.cases (k : dispatch.Engine) :
     exact ⟨_, inferInstance, _, scalarLawful, by
       simpa [dispatch.Engine.width, U64.Insts.LibxmssKernelsLane.WIDTH] using scalarLawful.WIDTH,
       fun _ _ _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl,
-      fun _ _ _ _ ↦ rfl, fun _ _ hw h0 h ↦ not_refused hw h0 h _⟩
+      fun _ _ _ _ ↦ rfl,
+      _, inferInstance, _, scalarLawful, fun _ _ hw h0 h ↦ not_refused hw h0 h _⟩
   | Neon =>
     exact ⟨_, inferInstance, _, neonLawful, by
       simpa [dispatch.Engine.width,
         core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.WIDTH] using
         neonLawful.WIDTH,
       fun _ _ _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl,
-      fun _ _ _ _ ↦ rfl, fun _ _ hw h0 h ↦ not_refused hw h0 h _⟩
+      fun _ _ _ _ ↦ rfl,
+      _, inferInstance, _, neonLawful, fun _ _ hw h0 h ↦ not_refused hw h0 h _⟩
 
 end libxmss.Proofs

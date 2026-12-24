@@ -1459,7 +1459,7 @@ def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane : kernels.Lane
 }
 
 /-- [libxmss::kernels::avx512::subtree]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 13:8-15:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 80:0-80:33 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 13:8-15:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 80:0-80:42 -/
 def kernels.avx512.subtree
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (first : Std.U32)
   (height : Std.U32) (tree : Array (Array Std.U64 3#usize) 2048#usize) :
@@ -1602,7 +1602,7 @@ def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane : kernels.Lane
 }
 
 /-- [libxmss::kernels::avx2::subtree]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 13:8-15:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 81:0-81:30 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 13:8-15:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 81:0-81:35 -/
 def kernels.avx2.subtree
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (first : Std.U32)
   (height : Std.U32) (tree : Array (Array Std.U64 3#usize) 2048#usize) :
@@ -1855,7 +1855,7 @@ def lanes.search
   else ok «to»
 
 /-- [libxmss::kernels::avx512::search]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 18:8-20:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 80:0-80:33 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 18:8-20:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 80:0-80:42 -/
 def kernels.avx512.search
   (block : Array Std.U64 17#usize) (r : lanes.Counter) («from» : Std.U64)
   («to» : Std.U64) :
@@ -1865,7 +1865,7 @@ def kernels.avx512.search
     «from» «to»
 
 /-- [libxmss::kernels::avx2::search]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 18:8-20:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 81:0-81:30 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 18:8-20:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 81:0-81:35 -/
 def kernels.avx2.search
   (block : Array Std.U64 17#usize) (r : lanes.Counter) («from» : Std.U64)
   («to» : Std.U64) :
@@ -2209,7 +2209,7 @@ def lanes.open
   lanes.open_loop1 c out 0#usize
 
 /-- [libxmss::kernels::avx512::open]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 23:8-25:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 80:0-80:33 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 23:8-25:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 80:0-80:42 -/
 def kernels.avx512.open
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (e : Std.U32)
   (x : Array Std.U8 80#usize) :
@@ -2218,7 +2218,7 @@ def kernels.avx512.open
   lanes.open core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane p seed e x
 
 /-- [libxmss::kernels::avx2::open]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 23:8-25:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 81:0-81:30 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 23:8-25:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 81:0-81:35 -/
 def kernels.avx2.open
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (e : Std.U32)
   (x : Array Std.U8 80#usize) :
@@ -2238,24 +2238,6 @@ def dispatch.Engine.open
   | dispatch.Kind.Scalar => lanes.open U64.Insts.LibxmssKernelsLane p seed e x
   | dispatch.Kind.Avx2 => kernels.avx2.open p seed e x
   | dispatch.Kind.Avx512 => kernels.avx512.open p seed e x
-
-/-- [libxmss::lanes::same]:
-    Source: 'crates/xmss/src/lanes.rs', lines 886:0-888:1 -/
-def lanes.same
-  (a : Array Std.U64 3#usize) (b : Array Std.U64 3#usize) : Result Bool := do
-  let i ← Array.index_usize a 0#usize
-  let i1 ← Array.index_usize b 0#usize
-  if i = i1
-  then
-    let i2 ← Array.index_usize a 1#usize
-    let i3 ← Array.index_usize b 1#usize
-    if i2 = i3
-    then
-      let i4 ← Array.index_usize a 2#usize
-      let i5 ← Array.index_usize b 2#usize
-      ok (i4 = i5)
-    else ok false
-  else ok false
 
 /-- [libxmss::lanes::order]:
     Source: 'crates/xmss/src/lanes.rs', lines 838:0-852:1 -/
@@ -2478,6 +2460,56 @@ def lanes.load_keys
   let t ← kernelsLaneInst.load s 0#usize
   ok (a1, t)
 
+/-- [libxmss::lanes::roots]: loop 0:
+    Source: 'crates/xmss/src/lanes.rs', lines 897:4-900:5 -/
+@[rust_loop]
+def lanes.roots_loop
+  {S : Type _} (kernelsLaneInst : kernels.Lane S) (v : Array S 3#usize)
+  (out : Array (Array Std.U64 3#usize) 8#usize) (k : Std.Usize) :
+  Result (Array (Array Std.U64 3#usize) 8#usize)
+  := do
+  let i ← kernelsLaneInst.WIDTH
+  if k < i
+  then
+    let a ← lanes.lane kernelsLaneInst v k
+    let a1 ← Array.update out k a
+    let k1 ← k + 1#usize
+    lanes.roots_loop kernelsLaneInst v a1 k1
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::lanes::roots]:
+    Source: 'crates/xmss/src/lanes.rs', lines 892:0-902:1 -/
+def lanes.roots
+  {S : Type _} (kernelsLaneInst : kernels.Lane S) (claims : Slice lanes.Claim)
+  (c : lanes.Chains) (count : Std.Usize) :
+  Result (Array (Array Std.U64 3#usize) 8#usize)
+  := do
+  let (p, e) ← lanes.load_keys kernelsLaneInst claims
+  let a ← lanes.leaves_of_ends kernelsLaneInst p e c count
+  let v ← lanes.climb kernelsLaneInst p claims a
+  let a1 := Array.repeat 3#usize 0#u64
+  let out := Array.repeat 8#usize a1
+  lanes.roots_loop kernelsLaneInst v out 0#usize
+
+/-- [libxmss::lanes::same]:
+    Source: 'crates/xmss/src/lanes.rs', lines 886:0-888:1 -/
+def lanes.same
+  (a : Array Std.U64 3#usize) (b : Array Std.U64 3#usize) : Result Bool := do
+  let i ← Array.index_usize a 0#usize
+  let i1 ← Array.index_usize b 0#usize
+  if i = i1
+  then
+    let i2 ← Array.index_usize a 1#usize
+    let i3 ← Array.index_usize b 1#usize
+    if i2 = i3
+    then
+      let i4 ← Array.index_usize a 2#usize
+      let i5 ← Array.index_usize b 2#usize
+      ok (i4 = i5)
+    else ok false
+  else ok false
+
 /-- [libxmss::lanes::put_chains]: loop 0:
     Source: 'crates/xmss/src/lanes.rs', lines 790:4-794:5 -/
 @[rust_loop]
@@ -2626,7 +2658,7 @@ def lanes.digits_of
   lanes.digits_of_loop d x 0#usize
 
 /-- [libxmss::lanes::verify]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 903:4-911:5
+    Source: 'crates/xmss/src/lanes.rs', lines 918:4-926:5
     Visibility: public -/
 @[rust_loop]
 def lanes.verify_loop0
@@ -2657,13 +2689,12 @@ def lanes.verify_loop0
 partial_fixpoint
 
 /-- [libxmss::lanes::verify]: loop 1:
-    Source: 'crates/xmss/src/lanes.rs', lines 916:4-919:5
+    Source: 'crates/xmss/src/lanes.rs', lines 934:4-937:5
     Visibility: public -/
 @[rust_loop]
 def lanes.verify_loop1
-  {S : Type _} (kernelsLaneInst : kernels.Lane S) (claims : Slice lanes.Claim)
-  (count : Std.Usize) (valid : Array Bool 8#usize) (roots : Array S 3#usize)
-  (k : Std.Usize) :
+  (claims : Slice lanes.Claim) (count : Std.Usize) (valid : Array Bool 8#usize)
+  (roots : Array (Array Std.U64 3#usize) 8#usize) (k : Std.Usize) :
   Result (Array Bool 8#usize)
   := do
   if k < count
@@ -2673,22 +2704,22 @@ def lanes.verify_loop1
       if b
       then
         do
-        let a ← lanes.lane kernelsLaneInst roots k
+        let a ← Array.index_usize roots k
         let c ← Slice.index_usize claims k
         lanes.same a c.root
       else ok false
     let a ← Array.update valid k b1
     let k1 ← k + 1#usize
-    lanes.verify_loop1 kernelsLaneInst claims count a roots k1
+    lanes.verify_loop1 claims count a roots k1
   else ok valid
 partial_fixpoint
 
 /-- [libxmss::lanes::verify]:
-    Source: 'crates/xmss/src/lanes.rs', lines 892:0-921:1
+    Source: 'crates/xmss/src/lanes.rs', lines 907:0-939:1
     Visibility: public -/
 def lanes.verify
-  {S : Type _} (kernelsLaneInst : kernels.Lane S) (claims : Slice lanes.Claim)
-  :
+  {S : Type _} {T : Type _} (kernelsLaneInst : kernels.Lane S)
+  (kernelsLaneInst1 : kernels.Lane T) (claims : Slice lanes.Claim) :
   Result (Array Bool 8#usize)
   := do
   let count := Slice.len claims
@@ -2704,22 +2735,25 @@ def lanes.verify
     lanes.verify_loop0 kernelsLaneInst claims count digest keys valid
       { values := a1, «from» := a2, «to» := a3 } 0#usize
   let c2 ← lanes.advance kernelsLaneInst keys1 c1 count
-  let (p, e) ← lanes.load_keys kernelsLaneInst claims
-  let a4 ← lanes.leaves_of_ends kernelsLaneInst p e c2 count
-  let roots ← lanes.climb kernelsLaneInst p claims a4
-  lanes.verify_loop1 kernelsLaneInst claims count valid1 roots 0#usize
+  let roots ←
+    if count = 1#usize
+    then lanes.roots kernelsLaneInst1 claims c2 count
+    else lanes.roots kernelsLaneInst claims c2 count
+  lanes.verify_loop1 claims count valid1 roots 0#usize
 
 /-- [libxmss::kernels::avx512::verify]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 28:8-30:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 80:0-80:33 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 28:8-30:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 80:0-80:42 -/
 def kernels.avx512.verify
   (claims : Slice lanes.Claim) : Result (Array Bool 8#usize) := do
-  lanes.verify core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane claims
+  lanes.verify core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane
+    core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane claims
 
 /-- [libxmss::kernels::avx2::verify]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 28:8-30:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 81:0-81:30 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 28:8-30:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 81:0-81:35 -/
 def kernels.avx2.verify
   (claims : Slice lanes.Claim) : Result (Array Bool 8#usize) := do
-  lanes.verify core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane claims
+  lanes.verify core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane
+    U64.Insts.LibxmssKernelsLane claims
 
 /-- [libxmss::dispatch::{libxmss::dispatch::Engine}::verify]:
     Source: 'crates/xmss/src/dispatch.rs', lines 123:4-136:5
@@ -2739,7 +2773,8 @@ def dispatch.Engine.verify
     else
       match self with
       | dispatch.Kind.Scalar =>
-        lanes.verify U64.Insts.LibxmssKernelsLane claims
+        lanes.verify U64.Insts.LibxmssKernelsLane U64.Insts.LibxmssKernelsLane
+          claims
       | dispatch.Kind.Avx2 => kernels.avx2.verify claims
       | dispatch.Kind.Avx512 => kernels.avx512.verify claims
 

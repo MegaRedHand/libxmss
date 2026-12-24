@@ -125,7 +125,7 @@ impl Engine {
             return [false; 8];
         }
         match self.0 {
-            Kind::Scalar => lanes::verify::<u64>(claims),
+            Kind::Scalar => lanes::verify::<u64, u64>(claims),
             #[cfg(target_arch = "aarch64")]
             Kind::Neon => unsafe { neon::verify(claims) },
             #[cfg(target_arch = "x86_64")]

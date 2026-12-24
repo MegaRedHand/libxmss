@@ -65,4 +65,4 @@ impl Lane for uint64x2_t {
     }
 }
 
-entry_points!(uint64x2_t, "sha3");
+entry_points!(uint64x2_t, uint64x2_t, "sha3");

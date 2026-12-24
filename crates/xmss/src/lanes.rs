@@ -887,9 +887,24 @@ fn same(a: &[u64; 3], b: &[u64; 3]) -> bool {
     a[0] == b[0] && a[1] == b[1] && a[2] == b[2]
 }
 
-/// Whether each of `1..=S::WIDTH` claims holds.
+/// The roots that the ends of the claims' chains lead to.
 #[inline(always)]
-pub fn verify<S: Lane>(claims: &[Claim]) -> [bool; 8] {
+fn roots<S: Lane>(claims: &[Claim], c: &Chains, count: usize) -> [[u64; 3]; 8] {
+    let (p, e) = load_keys::<S>(claims);
+    let v = climb(&p, claims, &leaves_of_ends(&p, e, c, count));
+    let mut out = [[0; 3]; 8];
+    let mut k = 0;
+    while k < S::WIDTH {
+        out[k] = lane(&v, k);
+        k += 1;
+    }
+    out
+}
+
+/// Whether each of `1..=S::WIDTH` claims holds. The hashes that depend on each other are made on `T`
+/// if there is one claim, which would fill only one lane of `S`.
+#[inline(always)]
+pub fn verify<S: Lane, T: Lane>(claims: &[Claim]) -> [bool; 8] {
     let count = claims.len();
     let digest = digests::<S>(claims);
     let mut keys = [claims[0].key; KEYS];
@@ -910,11 +925,14 @@ pub fn verify<S: Lane>(claims: &[Claim]) -> [bool; 8] {
         k += 1;
     }
     advance::<S>(&keys, &mut c, count);
-    let (p, e) = load_keys::<S>(claims);
-    let roots = climb(&p, claims, &leaves_of_ends(&p, e, &c, count));
+    let roots = if count == 1 {
+        roots::<T>(claims, &c, count)
+    } else {
+        roots::<S>(claims, &c, count)
+    };
     let mut k = 0;
     while k < count {
-        valid[k] = valid[k] && same(&lane(&roots, k), &claims[k].root);
+        valid[k] = valid[k] && same(&roots[k], &claims[k].root);
         k += 1;
     }
     valid
