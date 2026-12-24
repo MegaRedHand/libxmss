@@ -11,6 +11,9 @@ spec are read with its permutation set to its own `keccakF1600`.
 | G4 | **Deterministic signing.** For one key, the same message and leaf always give the same signature, however many times and in whatever order `sign` is called. | theorem | open |
 | G5 | **One answer everywhere.** The output does not depend on the kernel, the lane count, the number of threads or what is cached. | theorem; the thread code is tested | open |
 
+Proven so far, as steps towards G1 and G2: `keccak_f.spec`, the scalar Keccak-f[1600]
+(`verification/lean/Libxmss/Proofs/Keccak.lean`).
+
 ## Deterministic signing (G4)
 
 A Rust function without state is deterministic once translated to Lean, so for the scalar signer G4

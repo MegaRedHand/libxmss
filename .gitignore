@@ -1,3 +1,4 @@
 /target
 /verification/*.llbc
 /verification/lean/.lake/
+/verification/.check-model/

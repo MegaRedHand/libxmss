@@ -4,8 +4,9 @@
 possible and proven in Lean to return exactly what the specification returns.
 
 > [!WARNING]
-> Early development. Only the Keccak permutation exists, and nothing is proven yet. The leanXMSS
-> scheme itself is still being audited. Do not use this.
+> Early development. Only the Keccak permutation exists, and it is proven equal to the
+> specification's. There are no signatures yet. The leanXMSS scheme itself is still being audited.
+> Do not use this.
 
 leanXMSS is the hash-based, post-quantum signature scheme planned for Ethereum's consensus layer.
 Its keys are **stateful**: each of a key's leaves may sign only one message, ever.
@@ -34,9 +35,14 @@ as in [libssz](https://github.com/lambdaclass/libssz), and compared with the spe
 
 ```sh
 cargo test                     # needs only Rust
-make -C verification extract   # regenerates the Lean model; needs Charon and Aeneas
-make -C verification proofs    # checks the proofs; needs Lean, through elan
+make -C verification proofs       # checks the proofs; needs Lean, through elan
+make -C verification extract      # regenerates the Lean model; needs Charon and Aeneas
+make -C verification check-model  # fails if the committed model is stale; needs the same
 ```
+
+The first `make proofs` needs `lake exe cache get` in `verification/lean`, to download Mathlib's
+build. Charon and Aeneas come from the Aeneas release `nightly-2026.12.24-e70d34e`; pass their paths
+as `CHARON=` and `AENEAS=`.
 
 Contributors start at [AGENTS.md](AGENTS.md).
 

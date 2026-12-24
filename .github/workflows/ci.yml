@@ -69,5 +69,4 @@ jobs:
           echo "$AENEAS_SHA256  $RUNNER_TEMP/aeneas.tar.gz" | sha256sum --check
           mkdir "$RUNNER_TEMP/aeneas"
           tar -xzf "$RUNNER_TEMP/aeneas.tar.gz" -C "$RUNNER_TEMP/aeneas"
-      - run: make -C verification extract CHARON="$RUNNER_TEMP/aeneas/charon" AENEAS="$RUNNER_TEMP/aeneas/aeneas"
-      - run: git add -A verification/lean/Libxmss/Code && git diff --cached --exit-code
+      - run: make -C verification check-model CHARON="$RUNNER_TEMP/aeneas/charon" AENEAS="$RUNNER_TEMP/aeneas/aeneas"

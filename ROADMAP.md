@@ -13,8 +13,9 @@ path is proven in Lean to return exactly what the
 
 ## Now, next
 
-- **Now:** phase 1, the open tasks X-001 to X-005.
-- **Next:** phase 2.
+- **Done:** phase 1 (2026-12-24, [result](#phase-gates)).
+- **Now:** phase 2, starting with X-010.
+- **Next:** phase 3.
 - **Waiting for the owner:** nothing.
 
 ## Priorities
@@ -59,32 +60,36 @@ In this order. A lower one waits when it conflicts with a higher one.
 | 5. Algorithms | Lane scheduling, warm subtree, nonce search, threads | G1 to G5 proven for the default build; benchmarks for each operation against leanVM |
 | 6. Release | 0.1 | Fuzzing, planted bugs all caught, trust report, secret handling checked, ethlambda's PQ branches run it |
 
+## Phase gates
+
+- **Phase 1, 2026-12-24: passed.** `keccak_f.spec` proves the scalar permutation equal to the
+  specification's for every state, with only the three standard axioms. Aeneas translated the Rust
+  with no hand edits and no external models. A planted wrong rotation, a `sorry` and a stale model
+  each made the checks fail. **Still open:** the independent review of the statements (rule 9).
+  The next phase is still the right one.
+
 ## Tasks
 
 IDs are never reused. A finished task moves to the changelog.
 
 | ID | Task | Done when | Needs |
 |---|---|---|---|
-| X-001 | Pin the toolchain: Lean, Aeneas, Charon, spec, Mathlib | One Lake project imports both Aeneas and the spec, and builds from a clean checkout | |
-| X-003 | Extract it with Aeneas | The model builds in Lean with no hand edits | X-001 |
-| X-004 | Prove `keccak_f` equals the spec | The theorem holds for every state, with only the three standard axioms | X-003 |
-| X-005 | Show that the checks catch mistakes | They fail on a planted `sorry`, on a stale model and on a planted wrong rotation | X-004 |
-| X-010 | Keccak-256 and SHAKE256 over bytes | Equal to the spec for every input length, proven | X-004 |
+| X-010 | Keccak-256 and SHAKE256 over bytes | Equal to the spec for every input length, proven | |
 | X-011 | Scalar `verify`, `keygen`, `sign` | Phase 2 exit criteria | X-010 |
 | X-012 | Clean baseline of leanVM on an idle machine | Numbers for each operation, on Arm and on x86-64 | |
 | X-020 | Prove `verify` | G1 and G2 for `verify` | X-011 |
 | X-021 | Prove `keygen` | G1 and G2 for `keygen`, every `b` from 0 to 32 | X-011 |
 | X-022 | Prove `sign` | G1, G2 and G3 for `sign` | X-011 |
 | X-023 | Prove that signing is deterministic | G4 for the scalar signer | X-022 |
-| X-030 | NEON+SHA3 kernel | Phase 4 exit criteria | X-004, X-012 |
-| X-031 | AVX-512 kernel | Phase 4 exit criteria | X-004, X-012 |
-| X-032 | AVX2 kernel | Phase 4 exit criteria | X-004, X-012 |
+| X-030 | NEON+SHA3 kernel | Phase 4 exit criteria | X-012 |
+| X-031 | AVX-512 kernel | Phase 4 exit criteria | X-012 |
+| X-032 | AVX2 kernel | Phase 4 exit criteria | X-012 |
 | X-040 | Warm subtree: keep the 1,024-leaf block between signatures | G4 holds for any cache state; signing the next leaf does not rebuild the block | X-023 |
 | X-041 | Nonce search: fixed lanes, partial last round, popcount | Still returns the least nonce, proven | X-023, X-030 |
 | X-042 | Verify: schedule the 80 chains over the lanes; batch across signatures | Equal to scalar `verify`, proven | X-020, X-030 |
 | X-043 | Threads for `keygen` and the nonce search | Any split merges to the same result, proven; the thread code is small and reviewed | X-021, X-041 |
 | X-044 | Resumable `keygen` | A run stopped and resumed at any point gives the same key | X-043 |
-| X-051 | Switch CI on when the repository goes public | All jobs pass on `main`; `main` is protected | X-005 |
+| X-051 | Switch CI on when the repository goes public | All jobs pass on `main`; `main` is protected | |
 | X-050 | Leaf-reuse and secret handling in the API | Reuse needs an explicit, named call; secrets are wiped; timing checked | X-040 |
 
 ## Not planned
