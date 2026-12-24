@@ -1,7 +1,5 @@
 //! Key generation, signing and verification.
 
-use alloc::vec::Vec;
-
 use crate::hash::{FRAME, Hash, KEYS, MESSAGE_LEN, Message, N, Seed, address, hash_at};
 use crate::sponge::Sponge;
 use crate::tree::{HEIGHT, PATH_LEN, climb, leaves, level_above, node, subtree_root, surrogate};
@@ -19,22 +17,22 @@ pub type Signature = [u8; SIGNATURE_LEN];
 
 /// The key that signs at the leaf indices below `2^b`.
 pub struct SecretKey {
-    seed: Seed,
-    p: Hash,
-    prf: [u8; 32],
-    root: Hash,
-    b: u32,
+    pub(crate) seed: Seed,
+    pub(crate) p: Hash,
+    pub(crate) prf: [u8; 32],
+    pub(crate) root: Hash,
+    pub(crate) b: u32,
     /// The levels of the tree from `min(CACHED, b)` up.
-    upper: Vec<Vec<Hash>>,
+    pub(crate) upper: Vec<Vec<Hash>>,
 }
 
 /// The level from which a key over `2^b` leaf indices keeps the tree.
-fn cached(b: u32) -> u32 {
+pub(crate) fn cached(b: u32) -> u32 {
     if b < CACHED { b } else { CACHED }
 }
 
 /// The public parameter and the randomizer's secret.
-fn key_values(seed: &Seed, b: u32) -> (Hash, [u8; 32]) {
+pub(crate) fn key_values(seed: &Seed, b: u32) -> (Hash, [u8; 32]) {
     // "leanXMSS", four zero bytes, then the first leaf index, 0.
     let tag = [
         0x6c, 0x65, 0x61, 0x6e, 0x58, 0x4d, 0x53, 0x53, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -59,8 +57,8 @@ fn single(node: Hash) -> Vec<Hash> {
     level
 }
 
-/// The levels of the tree from `min(CACHED, b)` up.
-fn upper_levels(p: &Hash, seed: &Seed, b: u32) -> Vec<Vec<Hash>> {
+/// The nodes of level `min(CACHED, b)` over the leaf indices below `2^b`.
+fn kept_level(p: &Hash, seed: &Seed, b: u32) -> Vec<Hash> {
     let c = cached(b);
     let mut level = Vec::new();
     let mut j = 0;
@@ -68,8 +66,14 @@ fn upper_levels(p: &Hash, seed: &Seed, b: u32) -> Vec<Vec<Hash>> {
         level.push(subtree_root(p, seed, c, j));
         j += 1;
     }
+    level
+}
+
+/// The levels of the tree from `min(CACHED, b)` up, from the first of them.
+fn upper_levels(p: &Hash, seed: &Seed, b: u32, kept: Vec<Hash>) -> Vec<Vec<Hash>> {
+    let mut level = kept;
     let mut upper = Vec::new();
-    let mut z = c;
+    let mut z = cached(b);
     while z < b {
         z += 1;
         let above = level_above(p, z, 0, &level);
@@ -88,16 +92,15 @@ fn upper_levels(p: &Hash, seed: &Seed, b: u32) -> Vec<Vec<Hash>> {
     upper
 }
 
-/// The key of `seed` over the leaf indices below `2^b`, `None` if `b > 32`.
-///
-/// Never call this twice with one seed, not even with two different `b`. It hashes `2^b` one-time
-/// keys, about 265 permutations each.
-pub fn keygen(seed: &Seed, b: u32) -> Option<(PublicKey, SecretKey)> {
-    if b > HEIGHT {
-        return None;
-    }
-    let (p, prf) = key_values(seed, b);
-    let upper = upper_levels(&p, seed, b);
+/// The key of `seed` over the leaf indices below `2^b`, from the nodes of level `min(CACHED, b)`.
+pub(crate) fn assemble(
+    seed: &Seed,
+    b: u32,
+    p: Hash,
+    prf: [u8; 32],
+    kept: Vec<Hash>,
+) -> (PublicKey, SecretKey) {
+    let upper = upper_levels(&p, seed, b, kept);
     let root = upper[(HEIGHT - cached(b)) as usize][0];
     let mut public = [0; PUBLIC_KEY_LEN];
     public[..N].copy_from_slice(&p);
@@ -110,7 +113,20 @@ pub fn keygen(seed: &Seed, b: u32) -> Option<(PublicKey, SecretKey)> {
         b,
         upper,
     };
-    Some((public, secret))
+    (public, secret)
+}
+
+/// The key of `seed` over the leaf indices below `2^b`, `None` if `b > 32`.
+///
+/// Never call this twice with one seed, not even with two different `b`. It hashes `2^b` one-time
+/// keys, about 265 permutations each.
+pub fn keygen(seed: &Seed, b: u32) -> Option<(PublicKey, SecretKey)> {
+    if b > HEIGHT {
+        return None;
+    }
+    let (p, prf) = key_values(seed, b);
+    let kept = kept_level(&p, seed, b);
+    Some(assemble(seed, b, p, prf, kept))
 }
 
 /// The siblings of the nodes above leaf `e`.

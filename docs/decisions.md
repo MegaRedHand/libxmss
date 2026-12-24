@@ -19,3 +19,6 @@ Defaults chosen by the agent, open to veto:
 - **Spec pin:** `ethereum/lean-xmss-specs` v0.2 (`85ea0cc29991a8fd3a25fc9ccba0f1282253f468`). The
   scheme is still being audited and may change.
 - **Kernels** use Rust intrinsics, not assembly.
+- **`Keygen::finish(next_leaf)`** takes where to go on signing, so that a restart cannot forget it. It
+  always started at 0 before, which an independent review found to invite leaf reuse.
+- **Public API:** `signer` and `scheme`. The other modules are public for the tests only, and hidden.

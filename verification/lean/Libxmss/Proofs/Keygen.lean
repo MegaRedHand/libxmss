@@ -39,6 +39,56 @@ theorem root_level (P S : Bytes) (b : ℕ) (hb : b ≤ 32) :
 end Keygen
 
 open Keygen in
+/-- The key made from the nodes of level `min 10 b` is the specification's. -/
+theorem assemble.spec (seed : Array Std.U8 32#usize) (b : Std.U32) (hb : b.val ≤ 32)
+    (p : Array Std.U8 20#usize) (prf : Array Std.U8 32#usize)
+    (hv : scheme.key_values seed b = ok (p, prf)) (l : alloc.vec.Vec (Array Std.U8 20#usize))
+    (hl : level l = nodes (bytes p.val) (bytes seed.val) (min 10 b.val) 0
+      (2 ^ (b.val - min 10 b.val))) :
+    scheme.assemble seed b p prf l ⦃ pk sk => Valid sk ∧
+      (bytes pk.val, secretKey sk) =
+        run (Spec.keygen (bytes seed.val) ⟨b.val, by simp [Spec.H]; omega⟩) ⦄ := by
+  have hN : hash.N.val = 20 := by simp [hash.N]
+  have hv' := key_values.spec seed b hb
+  rw [hv, WP.spec_ok] at hv'
+  obtain ⟨hp, hprf⟩ := hv'
+  rw [scheme.assemble, tree.HEIGHT]
+  refine WP.spec_bind (upper_levels.spec p seed b hb l hl) fun u hu ↦ ?_
+  refine WP.spec_bind (cached.spec b) fun c hc ↦ ?_
+  refine WP.spec_bind (U32.sub_spec (by scalar_tac)) fun i1 hi1 ↦ ?_
+  have hi1 : i1.val = 32 - min 10 b.val := by rw [← hc]; exact hi1.1
+  simp only [lift, bind_ok]
+  have hi2 : (UScalar.cast .Usize i1).val = 32 - min 10 b.val := by
+    rw [U32.cast_Usize_val_eq, hi1]
+  have hlen : u.val.length = 33 - min 10 b.val := by
+    rw [← upper_length (bytes p.val) (bytes seed.val) _ _ (Nat.min_le_right 10 b.val) hb, ← hu,
+      List.length_map]
+  have hlt : (UScalar.cast .Usize i1).val < u.val.length := by rw [hi2, hlen]; omega
+  refine WP.spec_bind (Pₘ := fun v ↦ v = u.val[(UScalar.cast .Usize i1).val]) (by
+    rw [alloc.vec.Vec.index_slice_index]
+    exact alloc.vec.Vec.index_usize_spec u _ hlt) fun v hv ↦ ?_
+  have hroot := root_level (bytes p.val) (bytes seed.val) b.val hb
+  rw [← hu, ← hi2, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hlt,
+    Option.map_some, Option.getD_some, ← hv] at hroot
+  refine WP.spec_bind (head.spec v _ hroot) fun root hr ↦ ?_
+  refine WP.spec_bind (Array.index_mut_SliceIndexRangeToUsizeSlice _ _ (by scalar_tac)) ?_
+  rintro ⟨s, back⟩ ⟨-, hs, hback⟩
+  refine WP.spec_bind (core.slice.Slice.copy_from_slice.step_spec _ _ _ (by
+    rw [hs, hN]; simp [Array.to_slice])) fun s2 hs2 ↦ ?_
+  refine WP.spec_bind (Array.index_mut_SliceIndexRangeFromUsizeSlice _ _ (by scalar_tac)) ?_
+  rintro ⟨s3, back1⟩ ⟨-, hs3, hback1⟩
+  refine WP.spec_bind (core.slice.Slice.copy_from_slice.step_spec _ _ _ (by
+    rw [hs3, hN]; simp [Array.to_slice])) fun s5 hs5 ↦ ?_
+  rw [WP.spec_ok]
+  refine ⟨valid _ (bytes p.val) (bytes seed.val) hb hu, ?_⟩
+  have hpub : (back1 s5).val = p.val ++ root.val := by
+    rw [hback1, hback, hN, hs2, hs5]
+    simp only [Array.to_slice, Slice.from_val]
+    exact setSlice_halves _ _ _ (by simp) (by simp) (by simp)
+  rw [run_keygen]
+  simp only [← hp, ← hprf, hpub, bytes_append, hr, secretKey, hu]
+
+open Keygen in
 /-- `keygen` returns on every seed and `b`: the specification's keys if `b ≤ 32`, `None` above. -/
 theorem keygen.spec (seed : Array Std.U8 32#usize) (b : Std.U32) :
     scheme.keygen seed b ⦃ o =>
@@ -46,48 +96,18 @@ theorem keygen.spec (seed : Array Std.U8 32#usize) (b : Std.U32) :
         ∃ pk sk, o = some (pk, sk) ∧ Valid sk ∧
           (bytes pk.val, secretKey sk) = run (Spec.keygen (bytes seed.val) ⟨b.val, by simp [Spec.H]; omega⟩)
       else o = none ⦄ := by
-  have hN : hash.N.val = 20 := by simp [hash.N]
   rw [scheme.keygen, tree.HEIGHT]
   by_cases hb : b.val ≤ 32
   · have hgt : ¬ b > 32#u32 := by scalar_tac
     rw [ite_eq_right hgt]
     simp only [dite_eq_left hb]
-    refine WP.spec_bind (key_values.spec seed b hb) ?_
-    rintro ⟨p, prf⟩ ⟨hp, hprf⟩
-    refine WP.spec_bind (upper_levels.spec p seed b hb) fun u hu ↦ ?_
-    refine WP.spec_bind (cached.spec b) fun c hc ↦ ?_
-    refine WP.spec_bind (U32.sub_spec (by scalar_tac)) fun i1 hi1 ↦ ?_
-    have hi1 : i1.val = 32 - min 10 b.val := by rw [← hc]; exact hi1.1
-    simp only [lift, bind_ok]
-    have hi2 : (UScalar.cast .Usize i1).val = 32 - min 10 b.val := by
-      rw [U32.cast_Usize_val_eq, hi1]
-    have hlen : u.val.length = 33 - min 10 b.val := by
-      rw [← upper_length (bytes p.val) (bytes seed.val) _ _ (Nat.min_le_right 10 b.val) hb, ← hu,
-        List.length_map]
-    have hlt : (UScalar.cast .Usize i1).val < u.val.length := by rw [hi2, hlen]; omega
-    refine WP.spec_bind (Pₘ := fun v ↦ v = u.val[(UScalar.cast .Usize i1).val]) (by
-      rw [alloc.vec.Vec.index_slice_index]
-      exact alloc.vec.Vec.index_usize_spec u _ hlt) fun v hv ↦ ?_
-    have hroot := root_level (bytes p.val) (bytes seed.val) b.val hb
-    rw [← hu, ← hi2, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hlt,
-      Option.map_some, Option.getD_some, ← hv] at hroot
-    refine WP.spec_bind (head.spec v _ hroot) fun root hr ↦ ?_
-    refine WP.spec_bind (Array.index_mut_SliceIndexRangeToUsizeSlice _ _ (by scalar_tac)) ?_
-    rintro ⟨s, back⟩ ⟨-, hs, hback⟩
-    refine WP.spec_bind (core.slice.Slice.copy_from_slice.step_spec _ _ _ (by
-      rw [hs, hN]; simp [Array.to_slice])) fun s2 hs2 ↦ ?_
-    refine WP.spec_bind (Array.index_mut_SliceIndexRangeFromUsizeSlice _ _ (by scalar_tac)) ?_
-    rintro ⟨s3, back1⟩ ⟨-, hs3, hback1⟩
-    refine WP.spec_bind (core.slice.Slice.copy_from_slice.step_spec _ _ _ (by
-      rw [hs3, hN]; simp [Array.to_slice])) fun s5 hs5 ↦ ?_
+    obtain ⟨⟨p, prf⟩, hv, -⟩ := exists_ok (key_values.spec seed b hb)
+    rw [hv, bind_ok]
+    refine WP.spec_bind (kept_level.spec p seed b hb) fun l hl ↦ ?_
+    refine WP.spec_bind (assemble.spec seed b hb p prf hv l hl) ?_
+    rintro ⟨pk, sk⟩ h
     rw [WP.spec_ok]
-    refine ⟨_, _, rfl, valid _ (bytes p.val) (bytes seed.val) hb hu, ?_⟩
-    have hpub : (back1 s5).val = p.val ++ root.val := by
-      rw [hback1, hback, hN, hs2, hs5]
-      simp only [Array.to_slice, Slice.from_val]
-      exact setSlice_halves _ _ _ (by simp) (by simp) (by simp)
-    rw [run_keygen]
-    simp only [← hp, ← hprf, hpub, bytes_append, hr, secretKey, hu]
+    exact ⟨pk, sk, rfl, h⟩
   · have hgt : b > 32#u32 := by scalar_tac
     rw [ite_eq_left hgt, WP.spec_ok]
     simp only [dite_eq_right hb]

@@ -2,10 +2,25 @@
 
 ## Unreleased
 
+- X-065: [docs/trust.md](docs/trust.md) lists all that is trusted, assumed or out of scope.
+- X-044: `signer::Keygen` stops and goes on, with the same key; `Keygen.restart` proves that a signer
+  made again from what was stored never reuses a leaf.
+- X-043: threads for key generation and the nonce search. They are assumed, in the statements, to return
+  what one thread does.
+- X-040, X-041, X-042: `signer`, the fast API: a block of 1,024 leaves kept between signatures, and the
+  nonce search and verification spread over vector lanes. Proven equal to the specification.
 - X-023: signing proven deterministic, for any sequence of requests.
 - X-020, X-021, X-022: `verify`, `keygen` and `sign` proven equal to the specification for every input,
   and never to panic.
 - X-010: Keccak-256 and SHAKE256 proven equal to the specification, for every length.
+- X-061: `make planted-bugs` plants bugs in the Rust and in its model. The tests catch every one,
+  after a new test of the randomizer's increment. The proofs catch the ones in Keccak-f, and the
+  others are listed as pending.
+- X-060: `make difftest` runs the Rust, its Lean model and the specification on the same inputs.
+- X-062: `make proofs` fails if a main theorem's statement is not the committed one, or on `sorry`,
+  `debug.skipKernelTC` and other ways around the kernel. `make recheck` runs the kernel again.
+- X-067: the model is extracted from the release build, with overflow checks on. `make check-model`
+  rejects code that depends on its configuration.
 - X-011: `keygen`, `sign` and `verify` in scalar Rust. They match the specification's vectors, leanVM
   and the specification's Python signer.
 - X-005: the checks catch a planted wrong rotation, a `sorry` and a stale model.

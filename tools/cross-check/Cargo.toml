@@ -10,3 +10,7 @@ publish = false
 [dependencies]
 lean_xmss = { git = "https://github.com/leanEthereum/leanVM.git", rev = "521e2b25005600713d485a0fa9e89d8db240baec" }
 libxmss = { path = "../../crates/xmss" }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

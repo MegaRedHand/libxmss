@@ -1,7 +1,5 @@
 //! The Merkle tree over the one-time keys.
 
-use alloc::vec::Vec;
-
 use crate::hash::{Hash, N, SURROGATE, Seed, TREE, address, hash_at, secrets, th2};
 use crate::wots::leaf;
 

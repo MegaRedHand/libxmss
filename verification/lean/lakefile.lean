@@ -13,4 +13,5 @@ package «libxmss-verification»
 
 @[default_target]
 lean_lib «Libxmss» where
-  roots := #[`Libxmss]
+  -- Also the modules that nothing imports yet.
+  globs := #[.andSubmodules `Libxmss]

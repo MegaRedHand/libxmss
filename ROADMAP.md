@@ -14,8 +14,8 @@ path is proven in Lean to return exactly what the
 ## Now, next
 
 - **Done:** phases 1 and 2 (2026-12-24, [results](#phase-gates)).
-- **Now:** the checks that close phase 3 (X-060 to X-062, X-067), and phase 4 beside them.
-- **Next:** phase 5.
+- **Now:** closing phases 3, 4 and 5 together: the last proofs of the engine, and the checks on it.
+- **Next:** phase 6.
 - **Waiting for the owner:** nothing.
 
 ## Priorities
@@ -55,7 +55,7 @@ In this order. A lower one waits when it conflicts with a higher one.
 |---|---|---|
 | 1. Feasibility | Scalar Keccak-f[1600] in Rust, extracted and proven | `keccak_f` equals the spec's `keccakF1600` for every state; `make proofs` checks the proof and its axioms. **If this fails, stop and rethink the approach.** |
 | 2. Scalar scheme | `keygen`, `sign`, `verify`, in simple Rust | The spec's vectors pass; random keys, signatures and rejections match the spec's Python signer and leanVM |
-| 3. Scalar proofs | Rust equals the spec, for every input | G1 to G4 proven for the scalar code; X-060, X-061 and X-062 done |
+| 3. Scalar proofs | Rust equals the spec, for every input | G1 to G4 proven for the scalar code; X-060, X-061 and X-062 done, with no planted bug pending |
 | 4. Kernels | AVX-512, AVX2 and NEON+SHA3 Keccak | Each kernel proven equal to scalar, each instruction model tested on a real CPU (X-063), X-064 done, each faster than leanVM's on the same machine |
 | 5. Algorithms | Lane scheduling, warm subtree, nonce search, threads | G1 to G5 proven for the default build; benchmarks for each operation against leanVM |
 | 6. Release | 0.1 | Fuzzing (X-066), planted bugs all caught (X-061), trust report (X-065), secret handling checked (X-050), ethlambda's PQ branches run it |
@@ -71,6 +71,10 @@ In this order. A lower one waits when it conflicts with a higher one.
   on 45 random keys and signatures and on 9,000 verdicts, most on damaged signatures. The spec's
   Python signer agrees on 3 keys and signatures (`tools/cross-check`). The next phase is still the
   right one: the statements of phase 3 already type-check against the spec.
+- **Independent review of the engine's statements, 2026-12-24.** It found the theorems sound, and four
+  faults around them, all fixed: `Keygen::finish` always started at leaf 0, so a restart could reuse
+  leaves; an internal verifier accepted more claims than it has lanes; key generation went on from the
+  nodes of another key; and several threads panicked where none can start.
 
 ## Tasks
 
@@ -78,25 +82,15 @@ IDs are never reused. A finished task moves to the changelog.
 
 | ID | Task | Done when | Needs |
 |---|---|---|---|
-| X-012 | Clean baseline of leanVM on an idle machine | Numbers for each operation, on Arm and on x86-64 | |
-| X-060 | Differential test of the Lean model | The compiled Lean model, the spec and the Rust agree on the same inputs, valid and damaged. It tests Charon and Aeneas, which no theorem covers | |
-| X-061 | `planted_bugs.py` | Plants bugs one at a time in the Rust, in the model and in the instruction models; fails if a test or a proof misses one, or fails without a bug | |
-| X-062 | Tests of `check_axioms.py` | Lean outputs that it must accept and reject: `sorry`, a new axiom, a missing theorem. A changed or missing statement fails until its committed copy is updated, and so does `debug.skipKernelTC` | |
-| X-063 | Instruction models against CPUs | Each model equals the real instruction on edge and random inputs; the x86 ones also proven equal to Kraken's semantics where Kraken has them | |
-| X-064 | Memory and register checks of the kernels | Miri passes; tests at every alignment; every instruction set tested, emulated if needed; vectors stay in registers | |
-| X-067 | The proven code is the shipped code | The model is extracted in release for every shipped configuration; a check rejects any `cfg` that is not on a reviewed list; tests also run in release | |
-| X-065 | Trust report | Lists every hand-written model, rewrite and assumption, and what is out of scope | |
-| X-066 | Fuzzing | `verify` on arbitrary bytes, and the kernels against scalar, run clean | |
+| X-012 | Clean baseline of leanVM on an idle machine | Numbers for each operation, on Arm and on x86-64 (`tools/cross-check`, `bench`) | |
 | X-030 | NEON+SHA3 kernel | Phase 4 exit criteria | X-012 |
 | X-031 | AVX-512 kernel | Phase 4 exit criteria | X-012 |
 | X-032 | AVX2 kernel | Phase 4 exit criteria | X-012 |
-| X-040 | Warm subtree: keep the 1,024-leaf block between signatures | G4 holds for any cache state; signing the next leaf does not rebuild the block | |
-| X-041 | Nonce search: fixed lanes, partial last round, popcount | Still returns the least nonce, proven | X-030 |
-| X-042 | Verify: schedule the 80 chains over the lanes; batch across signatures | Equal to scalar `verify`, proven | X-030 |
-| X-043 | Threads for `keygen` and the nonce search | Any split merges to the same result, proven; the thread code is small and reviewed | X-041 |
-| X-044 | Resumable `keygen` | A run stopped and resumed at any point gives the same key | X-043 |
+| X-063 | Instruction models against CPUs | Each model equals the real instruction on edge and random inputs; the x86 ones also proven equal to Kraken's semantics where Kraken has them; `planted_bugs.py` plants bugs in the models | |
+| X-064 | Memory and register checks of the kernels | Miri passes; every instruction set tested, emulated if needed; vectors stay in registers | |
+| X-066 | Fuzzing | `verify` on arbitrary bytes, and the kernels against scalar, run clean | |
+| X-050 | Leaf-reuse and secret handling in the API | Reuse needs an explicit, named call; secrets are wiped; timing checked | |
 | X-051 | Switch CI on when the repository goes public | All jobs pass on `main`; `main` is protected | |
-| X-050 | Leaf-reuse and secret handling in the API | Reuse needs an explicit, named call; secrets are wiped; timing checked | X-040 |
 
 ## Not planned
 

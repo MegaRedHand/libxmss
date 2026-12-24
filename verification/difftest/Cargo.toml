@@ -1,0 +1,11 @@
+# A workspace of its own: `cargo test` at the root must not need Lean.
+[workspace]
+
+[package]
+name = "difftest"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dev-dependencies]
+libxmss = { path = "../../crates/xmss" }

@@ -1,0 +1,22 @@
+name = "kraken-crosscheck"
+defaultTargets = ["KrakenCrossCheck"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+# The semantics of x86-64 of Kraken. Its toolchain is the one here, and not the one of ../lean: that is
+# why this is a package of its own.
+[[require]]
+name = "Kraken"
+git = "https://github.com/AeneasVerif/kraken.git"
+rev = "0ed346cb96b11324208bfecc55392edd8e5a25c7"
+
+# The file that the proofs use, compiled again here. It is not a copy, and it imports nothing.
+[[lean_lib]]
+name = "Lanes64"
+srcDir = "../x86_64"
+roots = ["Libxmss.Code.Lanes64"]
+
+[[lean_lib]]
+name = "KrakenCrossCheck"

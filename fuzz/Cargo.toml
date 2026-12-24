@@ -1,0 +1,26 @@
+[package]
+name = "libxmss-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+libxmss = { path = "../crates/xmss" }
+
+[workspace]
+
+[[bin]]
+name = "verify"
+path = "fuzz_targets/verify.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "signer"
+path = "fuzz_targets/signer.rs"
+test = false
+doc = false

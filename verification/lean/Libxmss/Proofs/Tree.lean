@@ -216,4 +216,9 @@ structure Valid (k : scheme.SecretKey) : Prop where
     (k.upper.val[i]).val.length =
       if z < k.b.val then 2 ^ (k.b.val - z) else if z < 32 then 2 else 1
 
+/-- A computation with a specification returns a value that meets it. -/
+theorem exists_ok {α : Type} {x : Result α} {P : α → Prop} (h : x ⦃ r => P r ⦄) :
+    ∃ r, x = ok r ∧ P r := by
+  cases x <;> simp_all
+
 end libxmss.Proofs

@@ -97,16 +97,16 @@ theorem subtree_root.spec (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#us
     height.val l 0#u32 (by simp) (by rw [hl, run_mapM, hf, hi]; rfl)) fun l1 hl1 ↦ ?_
   exact head.spec l1 _ hl1
 
-/-- The first loop makes every node of level `c`, for the leaf indices below `2^b`. -/
-theorem loop0.spec (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (b c : Std.U32)
+/-- The loop makes every node of level `c`, for the leaf indices below `2^b`. -/
+theorem kept_level_loop.spec (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (b c : Std.U32)
     (hb : b.val ≤ 32) (hc : c.val ≤ b.val) (hc' : c.val < 32) (hbc : b.val - c.val < 32) (n : ℕ)
     (l : alloc.vec.Vec (Array Std.U8 20#usize)) (j : Std.U32) (hj : j.val + n = 2 ^ (b.val - c.val))
     (hl : level l = nodes (bytes p.val) (bytes seed.val) c.val 0 j.val) :
-    scheme.upper_levels_loop0 p seed b c l j ⦃ r =>
+    scheme.kept_level_loop p seed b c l j ⦃ r =>
       level r = nodes (bytes p.val) (bytes seed.val) c.val 0 (2 ^ (b.val - c.val)) ⦄ := by
   induction n generalizing l j with
   | zero =>
-    rw [scheme.upper_levels_loop0]
+    rw [scheme.kept_level_loop]
     refine WP.spec_bind (U32.sub_spec hc) fun i hi ↦ ?_
     have hi : i.val = b.val - c.val := by omega
     refine WP.spec_bind (shift_one.spec i (by omega)) fun i1 hi1 ↦ ?_
@@ -114,7 +114,7 @@ theorem loop0.spec (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (b
     have hlt : ¬ j < i1 := by scalar_tac
     rw [ite_eq_right hlt, WP.spec_ok, hl, show j.val = 2 ^ (b.val - c.val) by omega]
   | succ n ih =>
-    rw [scheme.upper_levels_loop0]
+    rw [scheme.kept_level_loop]
     refine WP.spec_bind (U32.sub_spec hc) fun i hi ↦ ?_
     have hi : i.val = b.val - c.val := by omega
     refine WP.spec_bind (shift_one.spec i (by omega)) fun i1 hi1 ↦ ?_
@@ -135,13 +135,13 @@ theorem loop0.spec (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (b
     rw [hl1, List.map_append, hl, List.map_singleton, ha, hj1, nodes, nodes, List.range_succ,
       List.map_append, List.map_singleton, Nat.zero_add]
 
-/-- The second loop keeps the levels from `z` to `b - 1`, and ends with node 0 of level `b`. -/
-theorem loop1.spec (p : Array Std.U8 20#usize) (S : Bytes) (b : Std.U32) (hb : b.val ≤ 32) (n : ℕ)
+/-- The first loop keeps the levels from `z` to `b - 1`, and ends with node 0 of level `b`. -/
+theorem loop0.spec (p : Array Std.U8 20#usize) (S : Bytes) (b : Std.U32) (hb : b.val ≤ 32) (n : ℕ)
     (l : alloc.vec.Vec (Array Std.U8 20#usize))
     (u : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize))) (z : Std.U32)
     (hz : z.val + n = b.val) (hu : u.val.length + n ≤ 32)
     (hl : level l = nodes (bytes p.val) S z.val 0 (2 ^ n)) :
-    scheme.upper_levels_loop1 p b l u z ⦃ l' u' z' =>
+    scheme.upper_levels_loop0 p b l u z ⦃ l' u' z' =>
       level l' = [node (bytes p.val) S b.val 0] ∧ z' = b ∧
       u'.val.length = u.val.length + n ∧
       u'.val.map level = u.val.map level ++
@@ -150,11 +150,11 @@ theorem loop1.spec (p : Array Std.U8 20#usize) (S : Bytes) (b : Std.U32) (hb : b
   | zero =>
     have hlt : ¬ z < b := by scalar_tac
     have hzb : z = b := by scalar_tac
-    rw [scheme.upper_levels_loop1, ite_eq_right hlt, WP.spec_ok]
+    rw [scheme.upper_levels_loop0, ite_eq_right hlt, WP.spec_ok]
     simp [hl, hzb, nodes]
   | succ n ih =>
     have hlt : z < b := by scalar_tac
-    rw [scheme.upper_levels_loop1, ite_eq_left hlt]
+    rw [scheme.upper_levels_loop0, ite_eq_left hlt]
     refine WP.spec_bind (U32.add_spec (by scalar_tac)) fun z1 hz1 ↦ ?_
     have hz1 : z1.val = z.val + 1 := by simpa using hz1
     have hle : 2 ^ n ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) (by omega)
@@ -187,24 +187,24 @@ theorem surrogate.spec (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize
     Tree.toChunks_eq Spec.N (by decide) 1 _ (by simp [Spec.N])]
   simp [Spec.N, List.take_of_length_le]
 
-/-- The third loop makes the spine from level `z` up. -/
-theorem loop2.spec (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (n : ℕ)
+/-- The second loop makes the spine from level `z` up. -/
+theorem loop1.spec (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (n : ℕ)
     (l : alloc.vec.Vec (Array Std.U8 20#usize))
     (u : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize))) (z : Std.U32) (top : Bytes)
     (hz : z.val + n = 32) (hu : u.val.length + n ≤ 32) (hl : level l = [top]) :
-    scheme.upper_levels_loop2 p seed l u z ⦃ l' u' =>
+    scheme.upper_levels_loop1 p seed l u z ⦃ l' u' =>
       u'.val.length ≤ 32 ∧
       u'.val.map level ++ [level l'] = u.val.map level ++
         run (Spec.spine (bytes p.val) (bytes seed.val) z.val top n) ⦄ := by
   induction n generalizing l u z top with
   | zero =>
     have hlt : ¬ z < tree.HEIGHT := by simp only [tree.HEIGHT]; scalar_tac
-    rw [scheme.upper_levels_loop2, ite_eq_right hlt, WP.spec_ok]
+    rw [scheme.upper_levels_loop1, ite_eq_right hlt, WP.spec_ok]
     simp only [WP.uncurry'_pair, hl, Spec.spine, run_pure, and_true]
     omega
   | succ n ih =>
     have hlt : z < tree.HEIGHT := by simp only [tree.HEIGHT]; scalar_tac
-    rw [scheme.upper_levels_loop2, ite_eq_left hlt]
+    rw [scheme.upper_levels_loop1, ite_eq_left hlt]
     refine WP.spec_bind (surrogate.spec p seed z) fun s hs ↦ ?_
     refine WP.spec_bind (U32.add_spec (by scalar_tac)) fun z1 hz1 ↦ ?_
     have hz1 : z1.val = z.val + 1 := by simpa using hz1
@@ -238,22 +238,34 @@ theorem cached.spec (b : Std.U32) : scheme.cached b ⦃ c => c.val = min 10 b.va
   · rw [WP.spec_ok]; scalar_tac
   · rw [WP.spec_ok]; scalar_tac
 
+/-- The level that the key keeps lowest. -/
+theorem kept_level.spec (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (b : Std.U32)
+    (hb : b.val ≤ 32) :
+    scheme.kept_level p seed b ⦃ l =>
+      level l = nodes (bytes p.val) (bytes seed.val) (min 10 b.val) 0
+        (2 ^ (b.val - min 10 b.val)) ⦄ := by
+  rw [scheme.kept_level]
+  refine WP.spec_bind (cached.spec b) fun c hc ↦ ?_
+  rw [← hc]
+  exact kept_level_loop.spec p seed b c hb (by omega) (by omega) (by omega) _ _ 0#u32
+    (Nat.zero_add _) (by simp [level, nodes])
+
 /-- The Rust key generation keeps the specification's levels from `min 10 b` up. -/
 theorem upper_levels.spec (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (b : Std.U32)
-    (hb : b.val ≤ 32) :
-    scheme.upper_levels p seed b ⦃ u =>
+    (hb : b.val ≤ 32) (l : alloc.vec.Vec (Array Std.U8 20#usize))
+    (hl : level l = nodes (bytes p.val) (bytes seed.val) (min 10 b.val) 0
+      (2 ^ (b.val - min 10 b.val))) :
+    scheme.upper_levels p seed b l ⦃ u =>
       u.val.map level = upper (bytes p.val) (bytes seed.val) b.val (min 10 b.val) ⦄ := by
   have hm : 32 < Usize.max := by scalar_tac
   rw [scheme.upper_levels]
   refine WP.spec_bind (cached.spec b) fun c hc ↦ ?_
-  rw [← hc]
-  refine WP.spec_bind (loop0.spec p seed b c hb (by omega) (by omega) (by omega) _ _ 0#u32
-    (Nat.zero_add _) (by simp [level, nodes])) fun l hl ↦ ?_
-  refine WP.spec_bind (loop1.spec p (bytes seed.val) b hb (b.val - c.val) l _ c (by omega)
+  rw [← hc] at hl ⊢
+  refine WP.spec_bind (loop0.spec p (bytes seed.val) b hb (b.val - c.val) l _ c (by omega)
     (by simp; omega) hl) ?_
   rintro ⟨l1, u, z⟩ ⟨hl1, rfl, hu, hu1⟩
   have hu : u.val.length = z.val - c.val := by simpa using hu
-  refine WP.spec_bind (loop2.spec p seed (32 - z.val) l1 u z _ (by omega) (by omega) hl1) ?_
+  refine WP.spec_bind (loop1.spec p seed (32 - z.val) l1 u z _ (by omega) (by omega) hl1) ?_
   rintro ⟨l2, u1⟩ ⟨h1, h2⟩
   refine WP.spec_mono (alloc.vec.Vec.push_spec u1 l2 (by omega)) fun r hr ↦ ?_
   rw [hr, List.map_append, List.map_singleton, h2, hu1, upper]

@@ -1,4 +1,11 @@
 target/
 /verification/*.llbc
 /verification/lean/.lake/
+/verification/kraken-crosscheck/.lake/
 /verification/.check-model/
+__pycache__/
+/verification/.x86_64/
+/verification/instructions/target/
+/fuzz/target/
+/fuzz/corpus/
+/fuzz/artifacts/

@@ -67,11 +67,6 @@ theorem array_eq.spec {n : Std.Usize} (a b : Array Std.U8 n) :
     allM_eq _ (fun x y ↦ ?_) _ _ (by simp), WP.spec_ok]
   simp [liftFun2, core.cmp.impls.PartialEqU8.ne, UScalar.eq_equiv]
 
-/-- A computation with a specification returns a value that meets it. -/
-theorem exists_ok {α : Type} {x : Result α} {P : α → Prop} (h : x ⦃ r => P r ⦄) :
-    ∃ r, x = ok r ∧ P r := by
-  cases x <;> simp_all
-
 /-- A computation that returns `c` is `ok c`. -/
 theorem eq_ok_of_spec {α : Type} {m : Result α} {c : α} (h : m ⦃ r => r = c ⦄) : m = ok c := by
   cases m <;> simp_all

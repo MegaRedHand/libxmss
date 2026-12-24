@@ -3,35 +3,76 @@
 What libxmss promises, and what fails if a promise breaks. `keygen`, `sign` and `verify` of the
 spec are read with its permutation set to its own `keccakF1600`.
 
-| ID | Guarantee | Checked by | Status |
-|---|---|---|---|
-| G1 | **No panic.** Every operation returns, on every input. | theorem | scalar code: proven |
-| G2 | **Same outputs as the spec.** For every input, Rust and the spec return the same bytes, or both refuse. | theorem | scalar code: proven |
-| G3 | **Least nonce.** `sign` uses the first nonce the spec accepts. | theorem, part of G2 | scalar code: proven |
-| G4 | **Deterministic signing.** For one key, the same message and leaf always give the same signature, however many times and in whatever order `sign` is called. | theorem | scalar code: proven |
-| G5 | **One answer everywhere.** The output does not depend on the kernel, the lane count, the number of threads or what is cached. | theorem; the thread code is tested | open |
+| ID | Guarantee | Checked by |
+|---|---|---|
+| G1 | **No panic.** Every operation returns, on every input. | theorem |
+| G2 | **Same outputs as the spec.** For every input, Rust and the spec return the same bytes, or both refuse. | theorem |
+| G3 | **Least nonce.** `sign` uses the first nonce the spec accepts. | theorem, part of G2 |
+| G4 | **Deterministic signing.** For one key, the same message and leaf always give the same signature, however many times and in whatever order `sign` is called. | theorem |
+| G5 | **One answer everywhere.** The output does not depend on the kernel, the lane count, the number of threads or what is cached. | theorem; the thread code is tested |
+| G6 | **One signature for each leaf.** `Signer::sign` never signs at a leaf that signed before, also after a restart, if the last `next_leaf` was stored. | theorem |
 
-What is proven is the scalar code, in `verification/lean/Libxmss/Proofs/`:
+They hold for the simple code (`scheme`) and for the fast one (`signer`) with every kernel: scalar,
+NEON with SHA3, AVX2 and AVX-512. The theorems are in `verification/lean/Libxmss/Proofs/`:
 
-- `keygen.spec`: for every seed and `b`, the specification's keys if `b <= 32`, and `None` above.
-- `sign.spec`: for a key that `keygen` made, every leaf index and every message.
-- `verify.spec`: for byte strings of any length.
-- `signAll.spec` and `signAll.deterministic`: G4, for any sequence of requests.
+| Rust | Theorems |
+|---|---|
+| `scheme::{keygen, sign, verify}` | `keygen.spec`, `sign.spec`, `verify.spec`, `signAll.spec`, `signAll.deterministic` |
+| `signer::verify`, `verify_batch` | `signer.verify.spec`, `signer.verify_batch.spec` |
+| `signer::Keygen` | `Keygen.start.spec`, `new.spec`, `resume.spec`, `advance.spec`, `finish.spec`: stopped and resumed anywhere, it makes the specification's key. `Keygen.restart`: a key made again from its stored nodes and `next_leaf` goes on signing, with G6 over both runs |
+| `signer::Signer` | `signerAll.spec`: any sequence of calls gives the specification's signatures. `signerAll.once` and `restart`: G6. `signerAll.deterministic`: G4. `signerAll.correct`: `signer::verify` accepts them all |
 
 ## Deterministic signing (G4)
 
-A Rust function without state is deterministic once translated to Lean, so for the scalar signer G4
-follows from G2. It says more once the signer keeps state (X-040). The statement is therefore about
-any sequence of calls: whatever was signed before, and whatever the cache holds, `sign` returns
+A Rust function without state is deterministic once translated to Lean, so for `scheme::sign` G4
+follows from G2. It says more of `Signer`, which keeps state. The statement is therefore about any
+sequence of calls: whatever was signed before, and whatever the cache holds, a signature is
 `Spec.sign key leaf message`. Two calls with the same inputs then return the same bytes.
 
-This makes signing the *same* message twice at a leaf safe. Signing two *different* messages at one
-leaf is never safe, and no theorem here prevents it: see X-050.
+This makes signing the *same* message twice at a leaf safe, which
+`Signer::sign_again_at_used_leaf` does. Signing two *different* messages at one leaf is never safe:
+`Signer::sign` refuses it (G6), and `sign_again_at_used_leaf` and `scheme::sign` do not.
+
+## The proofs are about the shipped code
+
+- The model is the release build's plus overflow checks. Its proofs show that nothing overflows, so
+  the shipped build, which has no such checks, computes the same. `make check-model` fails if the
+  committed model is another one.
+- `make check-model` also rejects `cfg`, `include!`, `env!` and build scripts outside a reviewed list
+  (`verification/scripts/check_cfg.py`), so no other configuration compiles to other code.
+
+## The theorems say what they said when reviewed
+
+- `verification/lean/Statements.txt` has the statement of every main theorem, and our definitions
+  that it needs. `make proofs` fails if Lean prints anything else. `make statements` rewrites the
+  file, and its diff is what a reviewer reads.
+- `make proofs` rejects axioms other than Lean's three, and `sorry`, `native_decide`,
+  `debug.skipKernelTC` and the like anywhere in `Libxmss/`. `make recheck` runs the kernel again on
+  the compiled modules, for a declaration added behind its back.
+
+## The model does what the Rust does
+
+- No theorem covers Charon and Aeneas. `make difftest` runs the compiled Rust, the model and the
+  specification on the same Keccak states, messages, keys and signatures, valid and damaged, and the
+  three must agree. Lean interprets the model and the specification.
+
+## The checks notice a bug
+
+- `make planted-bugs` plants one bug at a time in the Rust, where a test must fail, and in the model,
+  where a proof must. Its list of pending bugs is what no proof catches yet.
+
+## Side channels
+
+Tested, not proven.
+
+- **Timing:** `tools/constant-time` runs the code that handles the seed under Valgrind, which reports
+  each branch and address that depends on it, and finds none. It checks the scalar engine on Arm.
+- **The nonce search** is not constant time, by design: its time tells how many nonces it tried, and
+  from the nonce in the signature that gives the first one. That is one output of a keyed hash, for that
+  message only.
+- **Wiping:** the seed and the nonce key are zeroed when a key, a signer or a key generation is
+  dropped. Copies that the compiler left on the stack are not.
 
 ## Not guaranteed by a proof
 
-- **Trusted:** Lean's kernel, Charon, Aeneas and its models of the standard library, rustc, our
-  models of SIMD instructions (tested against CPUs), and the specification.
-- **Memory:** Aeneas's model of `Vec` never runs out of memory. The real one aborts.
-- **Threads:** Aeneas does not model them. The merge is proven, the thread code is not.
-- **Side channels:** constant time and wiping secrets are tested, not proven.
+[trust.md](trust.md) lists what is trusted, assumed or out of scope.
