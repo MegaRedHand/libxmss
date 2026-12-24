@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- X-023: signing proven deterministic, for any sequence of requests.
+- X-020, X-021, X-022: `verify`, `keygen` and `sign` proven equal to the specification for every input,
+  and never to panic.
+- X-010: Keccak-256 and SHAKE256 proven equal to the specification, for every length.
 - X-011: `keygen`, `sign` and `verify` in scalar Rust. They match the specification's vectors, leanVM
   and the specification's Python signer.
 - X-005: the checks catch a planted wrong rotation, a `sorry` and a stale model.

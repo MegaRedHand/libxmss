@@ -5,14 +5,18 @@ spec are read with its permutation set to its own `keccakF1600`.
 
 | ID | Guarantee | Checked by | Status |
 |---|---|---|---|
-| G1 | **No panic.** Every operation returns, on every input. | theorem | open |
-| G2 | **Same outputs as the spec.** For every input, Rust and the spec return the same bytes, or both refuse. | theorem | open |
-| G3 | **Least nonce.** `sign` uses the first nonce the spec accepts. | theorem, part of G2 | open |
-| G4 | **Deterministic signing.** For one key, the same message and leaf always give the same signature, however many times and in whatever order `sign` is called. | theorem | open |
+| G1 | **No panic.** Every operation returns, on every input. | theorem | scalar code: proven |
+| G2 | **Same outputs as the spec.** For every input, Rust and the spec return the same bytes, or both refuse. | theorem | scalar code: proven |
+| G3 | **Least nonce.** `sign` uses the first nonce the spec accepts. | theorem, part of G2 | scalar code: proven |
+| G4 | **Deterministic signing.** For one key, the same message and leaf always give the same signature, however many times and in whatever order `sign` is called. | theorem | scalar code: proven |
 | G5 | **One answer everywhere.** The output does not depend on the kernel, the lane count, the number of threads or what is cached. | theorem; the thread code is tested | open |
 
-Proven so far, as steps towards G1 and G2: `keccak_f.spec`, the scalar Keccak-f[1600]
-(`verification/lean/Libxmss/Proofs/Keccak.lean`).
+What is proven is the scalar code, in `verification/lean/Libxmss/Proofs/`:
+
+- `keygen.spec`: for every seed and `b`, the specification's keys if `b <= 32`, and `None` above.
+- `sign.spec`: for a key that `keygen` made, every leaf index and every message.
+- `verify.spec`: for byte strings of any length.
+- `signAll.spec` and `signAll.deterministic`: G4, for any sequence of requests.
 
 ## Deterministic signing (G4)
 

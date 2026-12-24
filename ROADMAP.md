@@ -14,9 +14,8 @@ path is proven in Lean to return exactly what the
 ## Now, next
 
 - **Done:** phases 1 and 2 (2026-12-24, [results](#phase-gates)).
-- **Now:** phase 3: the proofs (X-010, X-020 to X-023) and the checks around them (X-060 to X-062,
-  X-067).
-- **Next:** phase 4.
+- **Now:** the checks that close phase 3 (X-060 to X-062, X-067), and phase 4 beside them.
+- **Next:** phase 5.
 - **Waiting for the owner:** nothing.
 
 ## Priorities
@@ -79,27 +78,22 @@ IDs are never reused. A finished task moves to the changelog.
 
 | ID | Task | Done when | Needs |
 |---|---|---|---|
-| X-010 | Prove Keccak-256 and SHAKE256 over bytes | Equal to the spec for every input length, proven | |
 | X-012 | Clean baseline of leanVM on an idle machine | Numbers for each operation, on Arm and on x86-64 | |
-| X-020 | Prove `verify` | G1 and G2 for `verify` | X-010 |
-| X-021 | Prove `keygen` | G1 and G2 for `keygen`, every `b` from 0 to 32 | X-010 |
-| X-022 | Prove `sign` | G1, G2 and G3 for `sign` | X-010 |
-| X-023 | Prove that signing is deterministic | G4 for the scalar signer | X-022 |
 | X-060 | Differential test of the Lean model | The compiled Lean model, the spec and the Rust agree on the same inputs, valid and damaged. It tests Charon and Aeneas, which no theorem covers | |
 | X-061 | `planted_bugs.py` | Plants bugs one at a time in the Rust, in the model and in the instruction models; fails if a test or a proof misses one, or fails without a bug | |
 | X-062 | Tests of `check_axioms.py` | Lean outputs that it must accept and reject: `sorry`, a new axiom, a missing theorem. A changed or missing statement fails until its committed copy is updated, and so does `debug.skipKernelTC` | |
 | X-063 | Instruction models against CPUs | Each model equals the real instruction on edge and random inputs; the x86 ones also proven equal to Kraken's semantics where Kraken has them | |
 | X-064 | Memory and register checks of the kernels | Miri passes; tests at every alignment; every instruction set tested, emulated if needed; vectors stay in registers | |
 | X-067 | The proven code is the shipped code | The model is extracted in release for every shipped configuration; a check rejects any `cfg` that is not on a reviewed list; tests also run in release | |
-| X-065 | Trust report | Lists every hand-written model, rewrite and assumption, and what is out of scope | X-020, X-021, X-022 |
+| X-065 | Trust report | Lists every hand-written model, rewrite and assumption, and what is out of scope | |
 | X-066 | Fuzzing | `verify` on arbitrary bytes, and the kernels against scalar, run clean | |
 | X-030 | NEON+SHA3 kernel | Phase 4 exit criteria | X-012 |
 | X-031 | AVX-512 kernel | Phase 4 exit criteria | X-012 |
 | X-032 | AVX2 kernel | Phase 4 exit criteria | X-012 |
-| X-040 | Warm subtree: keep the 1,024-leaf block between signatures | G4 holds for any cache state; signing the next leaf does not rebuild the block | X-023 |
-| X-041 | Nonce search: fixed lanes, partial last round, popcount | Still returns the least nonce, proven | X-023, X-030 |
-| X-042 | Verify: schedule the 80 chains over the lanes; batch across signatures | Equal to scalar `verify`, proven | X-020, X-030 |
-| X-043 | Threads for `keygen` and the nonce search | Any split merges to the same result, proven; the thread code is small and reviewed | X-021, X-041 |
+| X-040 | Warm subtree: keep the 1,024-leaf block between signatures | G4 holds for any cache state; signing the next leaf does not rebuild the block | |
+| X-041 | Nonce search: fixed lanes, partial last round, popcount | Still returns the least nonce, proven | X-030 |
+| X-042 | Verify: schedule the 80 chains over the lanes; batch across signatures | Equal to scalar `verify`, proven | X-030 |
+| X-043 | Threads for `keygen` and the nonce search | Any split merges to the same result, proven; the thread code is small and reviewed | X-041 |
 | X-044 | Resumable `keygen` | A run stopped and resumed at any point gives the same key | X-043 |
 | X-051 | Switch CI on when the repository goes public | All jobs pass on `main`; `main` is protected | |
 | X-050 | Leaf-reuse and secret handling in the API | Reuse needs an explicit, named call; secrets are wiped; timing checked | X-040 |
