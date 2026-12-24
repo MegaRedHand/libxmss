@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- X-066: an hour of fuzzing for each target, on Arm, finds nothing: 384,050 runs of `verify` and `verify_batch`
+  on every engine against the scalar one, and 16,054 sequences of calls to a signer.
+- X-064: Miri finds no undefined behaviour in the scalar, AVX2 and AVX-512 engines; it cannot run the Arm
+  one. A round of Keccak keeps its state in registers on Arm and with AVX-512, but for 1 to 4 vectors.
+  AVX2 cannot: it has 16 registers for 25 lanes.
+- X-050: only `sign_again_at_used_leaf` signs at a used leaf index. Secrets are wiped on drop. Valgrind
+  finds no branch or address that depends on the seed, in the scalar engine.
 - X-060, X-061: the checks cover the fast engine. Every planted bug is caught, none is pending, and
   `make planted-bugs` also changes the models of the instructions. `make difftest` runs the fast API.
 - `make proofs` and `make recheck` check the x86-64 project too.

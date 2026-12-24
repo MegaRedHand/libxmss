@@ -16,6 +16,9 @@ path is proven in Lean to return exactly what the
 - **Done:** phases 1, 2 and 3 (2026-12-24, [results](#phase-gates)).
 - **Now:** closing phases 4 and 5: the proofs are done; what is left needs an idle machine or an x86-64 CPU.
 - **Next:** phase 6.
+- **X-068:** done on a local branch of `orb-devnet-1`: same keys, signatures and key files as leanVM, and
+  its tests pass. It cannot be pushed while this repository is private. `pq-devnet-5` first needs leanVM
+  0.26. A signer keeps 48 KiB for each key, which may be too much for thousands of validators.
 - **Waiting for the owner:** an x86-64 machine with AVX-512, for X-063 and for the benchmarks of X-012.
 
 ## Priorities
@@ -93,9 +96,7 @@ IDs are never reused. A finished task moves to the changelog.
 | X-031 | AVX-512 kernel | Phase 4 exit criteria | X-012 |
 | X-032 | AVX2 kernel | Phase 4 exit criteria | X-012 |
 | X-063 | Instruction models against CPUs | Each model equals the real instruction on edge and random inputs; the x86 ones also proven equal to Kraken's semantics where Kraken has them; `planted_bugs.py` plants bugs in the models | |
-| X-064 | Memory and register checks of the kernels | Miri passes; every instruction set tested, emulated if needed; vectors stay in registers | |
-| X-066 | Fuzzing | `verify` on arbitrary bytes, and the kernels against scalar, run clean | |
-| X-050 | Leaf-reuse and secret handling in the API | Reuse needs an explicit, named call; secrets are wiped; timing checked | |
+| X-068 | ethlambda's PQ branches run libxmss | Their tests pass, on a branch that anyone can build | X-051 |
 | X-051 | Switch CI on when the repository goes public | All jobs pass on `main`; `main` is protected | |
 
 ## Not planned
