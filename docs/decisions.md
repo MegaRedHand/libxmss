@@ -1,0 +1,20 @@
+# Decisions
+
+Newest first. An answer counts when the owner gave it; its date is here.
+
+## 2026-12-24
+
+- **Name:** `libxmss`.
+- **Goal:** as fast as possible at every operation, with input-output equivalence to the spec proven
+  through Charon and Aeneas, as in libssz.
+- **Deterministic signing** is one of the proven guarantees (G4).
+- **Process:** a single roadmap, following Concrete, Stabileo and Spawned.
+- **Private for now:** visible to the organization only. Work is committed directly to `main`. The CI
+  workflow is written but off until the repository is public.
+- **Licence:** MIT or Apache-2.0, as ethlambda.
+
+Defaults chosen by the agent, open to veto:
+
+- **Spec pin:** `ethereum/lean-xmss-specs` v0.2 (`85ea0cc29991a8fd3a25fc9ccba0f1282253f468`). The
+  scheme is still being audited and may change.
+- **Kernels** use Rust intrinsics, not assembly.

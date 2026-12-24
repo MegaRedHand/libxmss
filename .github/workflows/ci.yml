@@ -1,0 +1,73 @@
+# Switched off while the repository is private: GitHub Actions is disabled in its settings.
+# To switch it on: Settings > Actions > General > Allow, or
+#   gh api -X PUT repos/lambdaclass/libxmss/actions/permissions -F enabled=true -f allowed_actions=all
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+
+  proofs:
+    name: Proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            verification/lean/.lake/packages
+            !verification/lean/.lake/packages/mathlib/.lake
+          key: lean-${{ hashFiles('verification/lean/lean-toolchain', 'verification/lean/lake-manifest.json') }}
+      - run: lake exe cache get
+        working-directory: verification/lean
+      - run: make -C verification proofs
+
+  extraction:
+    name: The model is the code's
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AENEAS_RELEASE: nightly-2026.12.24-e70d34e
+      AENEAS_SHA256: f23699501b10209661fd5f21882d1d51f474cb82cee581a7829e5e7ebeff2607
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Charon and Aeneas
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/aeneas.tar.gz" \
+            "https://github.com/AeneasVerif/aeneas/releases/download/$AENEAS_RELEASE/aeneas-linux-x86_64.tar.gz"
+          echo "$AENEAS_SHA256  $RUNNER_TEMP/aeneas.tar.gz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/aeneas"
+          tar -xzf "$RUNNER_TEMP/aeneas.tar.gz" -C "$RUNNER_TEMP/aeneas"
+      - run: make -C verification extract CHARON="$RUNNER_TEMP/aeneas/charon" AENEAS="$RUNNER_TEMP/aeneas/aeneas"
+      - run: git add -A verification/lean/Libxmss/Code && git diff --cached --exit-code
