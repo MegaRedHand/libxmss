@@ -1,11 +1,14 @@
-"""Plants bugs in the Rust and in its Lean model, one at a time, and fails if the check that should
-notice one does not.
+"""Plants bugs one at a time, in the Rust, in its Lean model and in the models of the vector
+instructions, and fails if the check that should notice one does not.
 
-Usage: python3 -I scripts/planted_bugs.py [rust] [proof] [kraken]     (from verification/; all by default)
+Usage: python3 -I scripts/planted_bugs.py [rust] [proof] [instructions] [kraken]
+       (from verification/; all by default)
 
-* `rust`: a bug in crates/xmss/src must make the tests of the crate fail.
-* `proof`: the same kind of bug in the Aeneas model must make the proofs fail. The ones in PENDING
-  are in code with no theorem yet. The run fails once a proof catches one: move it to PROOF.
+* `rust`: a bug in crates/xmss/src must make the tests of the crate fail. The ones in a kernel that
+  this CPU cannot run are not tried.
+* `proof`: a bug in a model must make a module of the proofs fail, the one with the theorem about
+  the changed definition. Only what that module needs is built.
+* `instructions`: a bug in the model of an instruction must differ from this computer's CPU.
 * `kraken`: a bug in our models of the x86-64 vector instructions must make `make kraken-crosscheck` fail.
 
 Each check must also pass without any bug, or its failures would mean nothing. Works on a copy of
@@ -13,7 +16,10 @@ the checkout, uncommitted changes included, in a temporary directory.
 """
 import os
 import pathlib
+import platform
+import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -21,9 +27,12 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SRC = "crates/xmss/src"
 LEAN = "verification/lean"
-FUNS = f"{LEAN}/Libxmss/Code/Funs.lean"
+X86_64 = "verification/x86_64"
+FUNS = "Libxmss/Code/Funs.lean"
+INSTRUCTIONS = "Libxmss/Code/FunsExternal.lean"
 CROSSCHECK = "verification/kraken-crosscheck"
-LANES = "verification/x86_64/Libxmss/Code/Lanes64.lean"
+LANES = f"{X86_64}/Libxmss/Code/Lanes64.lean"
+TIMEOUT = 900
 
 # (what, file, text, replacement). The text must be there exactly once.
 RUST = [
@@ -77,37 +86,209 @@ RUST = [
     ("scheme: longer public keys", f"{SRC}/scheme.rs", "public.len() != PUBLIC_KEY_LEN", "public.len() < PUBLIC_KEY_LEN"),
     ("scheme: shorter messages", f"{SRC}/scheme.rs", "m.len() != MESSAGE_LEN", "m.len() > MESSAGE_LEN"),
     ("scheme: longer signatures", f"{SRC}/scheme.rs", "signature.len() != SIGNATURE_LEN", "signature.len() < SIGNATURE_LEN"),
+    ("kernels: 23 rounds", f"{SRC}/kernels/mod.rs", "while i < 24", "while i < 23"),
+    ("kernels: a rotation right by one more than its rotation left", f"{SRC}/kernels/mod.rs",
+     "<44, 20>(a[6], d1)", "<44, 21>(a[6], d1)"),
+    ("kernels: the last round of a hash has the constant before", f"{SRC}/kernels/mod.rs", "RC[23]", "RC[22]"),
+    ("kernels: a rotation in the last round of a hash", f"{SRC}/kernels/mod.rs",
+     "<14, 50>(a[24], S::xor", "<15, 49>(a[24], S::xor"),
+    ("neon: χ negates the other lane", f"{SRC}/kernels/neon.rs", "vbcaxq_u64(a, c, b)", "vbcaxq_u64(a, b, c)"),
+    ("neon: a shift right is one to the left", f"{SRC}/kernels/neon.rs", "-(n as i64)", "n as i64"),
+    ("neon: both states read the first", f"{SRC}/kernels/neon.rs", "vgetq_lane_u64::<1>", "vgetq_lane_u64::<0>"),
+    ("avx2: a rotation loses its lowest bit", f"{SRC}/kernels/avx2.rs", "srli_epi64::<63>", "srli_epi64::<62>"),
+    ("avx2: χ negates the other lane", f"{SRC}/kernels/avx2.rs", "andnot_si256(b, c)", "andnot_si256(c, b)"),
+    ("avx2: the last state reads the third", f"{SRC}/kernels/avx2.rs", "extract_epi64::<3>", "extract_epi64::<2>"),
+    ("avx512: another truth table for χ", f"{SRC}/kernels/avx512.rs", "0xd2", "0xb4"),
+    ("avx512: another truth table for θ", f"{SRC}/kernels/avx512.rs", "0x96", "0x69"),
+    ("avx512: the upper states read the lower ones", f"{SRC}/kernels/avx512.rs", "if k < 4", "if k < 5"),
+    ("lanes: the words of a chain's address are swapped", f"{SRC}/lanes.rs",
+     "S::shl(i, 16), S::shl(j, 48)", "S::shl(j, 16), S::shl(i, 48)"),
+    ("lanes: a chain step pads one byte late", f"{SRC}/lanes.rs", "S::shl(v[2], 16), S::splat(1 << 48)",
+     "S::shl(v[2], 16), S::splat(1 << 56)"),
+    ("lanes: the secrets are padded as Keccak-256", f"{SRC}/lanes.rs", "(0x1f << 16)", "(0x01 << 16)"),
+    ("lanes: the odd secrets start 4 bytes early", f"{SRC}/lanes.rs", "S::shr(c, 32),\n        ]",
+     "low_half(c),\n        ]"),
+    ("lanes: a leaf's message is padded one byte late", f"{SRC}/lanes.rs", "message[205] = S::splat(1 << 16)",
+     "message[205] = S::splat(1 << 24)"),
+    ("lanes: a chain end loses its last bytes in the leaf", f"{SRC}/lanes.rs",
+     "S::xor(words[i + 3], S::shr(v[2], 64 - n))", "words[i + 3]"),
+    ("lanes: the children are swapped", f"{SRC}/lanes.rs", "z, index, &left, &right)", "z, index, &right, &left)"),
+    ("lanes: the address of a node has no index", f"{SRC}/lanes.rs", "prefix(p, TREE, zero, z, j)",
+     "prefix(p, TREE, zero, z, S::xor(j, j))"),
+    ("lanes: every lane writes the first state's node", f"{SRC}/lanes.rs", "tree[at + k] = lane(v, k)",
+     "tree[at + k] = lane(v, 0)"),
+    ("lanes: a level reads its children one after another", f"{SRC}/lanes.rs", "tree[at + 2 * k]", "tree[at + k]"),
+    ("lanes: the sum of digits leaves out the last word", f"{SRC}/lanes.rs", " + digit_sums(w[2])", ""),
+    ("lanes: the search looks for another sum", f"{SRC}/lanes.rs", "!= 160", "!= 161"),
+    ("lanes: a counter drops the first carry", f"{SRC}/lanes.rs", "wrapping_add(carry as u64)", "wrapping_add(0)"),
+    ("lanes: a counter's second carry forgets the middle", f"{SRC}/lanes.rs", "carry && middle == 0", "carry"),
+    ("lanes: the search skips a randomizer after each block", f"{SRC}/lanes.rs", "c += k as u64;",
+     "c += k as u64 + !found as u64;"),
+    ("lanes: the search returns the last codeword of a block", f"{SRC}/lanes.rs",
+     "    let mut k = 0;\n    while k < S::WIDTH && digit_sum(&lane(d, k)) != 160 {\n        k += 1;\n    }\n    k\n",
+     "    let mut k = S::WIDTH;\n    while k > 0 && digit_sum(&lane(d, k - 1)) != 160 {\n        k -= 1;\n    }\n"
+     "    if k == 0 { S::WIDTH } else { k - 1 }\n"),
+    ("lanes: the search returns a randomizer past its range", f"{SRC}/lanes.rs", "if c < to { c } else { to }", "c"),
+    ("lanes: a chain takes one step too many", f"{SRC}/lanes.rs", "j < c.to[i]", "j <= c.to[i]"),
+    ("lanes: an unused lane overwrites a chain", f"{SRC}/lanes.rs", "while k < g.count", "while k < S::WIDTH"),
+    ("lanes: every chain is of the first key", f"{SRC}/lanes.rs", "keys[i / V]", "keys[0 * i]"),
+    ("lanes: the right child is always the sibling", f"{SRC}/lanes.rs", "S::chi(b[1], keep, x[1])", "b[1]"),
+    ("lanes: a path is climbed on the wrong side", f"{SRC}/lanes.rs", "index & 1 == 0", "index & 1 == 1"),
+    ("lanes: the verifier does not check the sum", f"{SRC}/lanes.rs", "if digit_sum(&w) == 160", "if digit_sum(&w) > 0"),
+    ("lanes: the verifier compares two words of the root", f"{SRC}/lanes.rs", " && a[2] == b[2]", ""),
+    ("lanes: longer public keys", f"{SRC}/lanes.rs", "public.len() != PUBLIC_KEY_LEN", "public.len() < PUBLIC_KEY_LEN"),
+    ("signer: the cache of a later block serves an earlier one", f"{SRC}/signer.rs", "at == first", "at >= first"),
+    ("signer: a leaf index can sign again", f"{SRC}/signer.rs", "self.next = e as u64 + 1;\n        match",
+     "self.next = e as u64;\n        match"),
+    ("signer: signing again does not use up the leaf index", f"{SRC}/signer.rs",
+     "self.next = e as u64 + 1;\n        }", "self.next = e as u64;\n        }"),
+    ("signer: signing again frees the leaf indices above", f"{SRC}/signer.rs", "if e as u64 >= self.next",
+     "if e as u64 != self.next"),
+    ("signer: a signer forgets the leaf indices used before", f"{SRC}/signer.rs", "next: next_leaf", "next: 0 * next_leaf"),
+    ("signer: a key made again forgets the leaf indices used before", f"{SRC}/signer.rs",
+     "Signer::new(key, next_leaf)", "Signer::new(key, 0 * next_leaf)"),
+    ("signer: the nodes of another key are accepted", f"{SRC}/signer.rs", "if !nodes.is_empty() &&", "if false &&"),
+    ("dispatch: more claims than lanes", f"{SRC}/dispatch.rs", "claims.len() > self.width()", "claims.len() > 8"),
+    ("signer: a path has the node, not its sibling", f"{SRC}/signer.rs", "((e >> z) ^ 1) as usize - first",
+     "(e >> z) as usize - first"),
+    ("signer: a resumed key makes the first nodes again", f"{SRC}/signer.rs", "let from = self.nodes.len() as u32",
+     "let from = 0 * self.nodes.len() as u32"),
+    ("signer: an unfinished key", f"{SRC}/signer.rs", "if self.left() > 0", "if self.left() > 1"),
+    ("signer: too many nodes", f"{SRC}/signer.rs", "nodes.len() > 1 << (b - cached(b))",
+     "nodes.len() > 2 << (b - cached(b))"),
+    ("parallel: a later randomizer replaces the least one", f"{SRC}/parallel.rs", "least.fetch_min(c,", "least.store(c,"),
+    ("parallel: the last randomizer of a range is skipped", f"{SRC}/parallel.rs", "from + STEP }", "from + STEP - 1 }"),
+    ("parallel: the threads make the same nodes", f"{SRC}/parallel.rs", "height, j as u32", "height, from"),
+    ("parallel: a thread that does not start is a panic", f"{SRC}/parallel.rs",
+     "if thread::Builder::new().spawn_scoped(scope, &work).is_err() {\n                break;\n            }",
+     "thread::Builder::new().spawn_scoped(scope, &work).unwrap();"),
+    ("parallel: the calling thread does not work", f"{SRC}/parallel.rs", "        work();\n", ""),
+    ("wipe: the seed of a key stays", f"{SRC}/wipe.rs", "for SecretKey {\n    fn drop(&mut self) {\n        wipe(&mut self.seed);",
+     "for SecretKey {\n    fn drop(&mut self) {"),
+    ("wipe: the randomizers' secret of a key stays", f"{SRC}/wipe.rs",
+     "wipe(&mut self.prf);\n    }\n}\n\nimpl Drop for Keygen", "}\n}\n\nimpl Drop for Keygen"),
 ]
+# (what, module that must fail, definition with the bug, text, replacement). The text must be in the
+# definition exactly once.
 PROOF = [
-    ("keccak: ρ rotates a lane by 45, not 44", FUNS, "rotate_left i45 44#u32", "rotate_left i45 45#u32"),
-    ("keccak: a bit of the last round constant", FUNS, "9223372039002292232#u64", "9223372039002292233#u64"),
-    ("keccak: 23 rounds", FUNS, "if i < 24#usize", "if i < 23#usize"),
-]
-PENDING = [
-    ("sponge: Keccak-256 pads as SHA3-256", FUNS, "Sponge.pad self 1#u8", "Sponge.pad self 6#u8"),
-    ("sponge: SHAKE256 pads as Keccak-256", FUNS, "Sponge.pad self 31#u8", "Sponge.pad self 1#u8"),
-    ("hash: the last two words of an address are swapped", FUNS,
+    ("keccak: ρ rotates a lane by 45, not 44", "Keccak", "keccak.round",
+     "rotate_left i45 44#u32", "rotate_left i45 45#u32"),
+    ("keccak: 23 rounds", "Keccak", "keccak.keccak_f_loop", "24#usize", "23#usize"),
+    ("sponge: Keccak-256 pads as SHA3-256", "Hash", "sponge.Sponge.keccak256", "1#u8", "6#u8"),
+    ("sponge: SHAKE256 pads as Keccak-256", "Hash", "sponge.Sponge.shake256", "31#u8", "1#u8"),
+    ("hash: the last two words of an address are swapped", "Hash", "hash.address",
      "i3, i4, i5, i6, i7, i8, i9, i10, i11", "i3, i8, i9, i10, i11, i4, i5, i6, i7"),
-    ("wots: the digits of a byte are reversed", FUNS, "i2 >>> i6", "i2 >>> i5"),
-    ("wots: the chains of a leaf are one step short", FUNS, "wots.chain p e i a 0#u8 i2\n    let i3 ← i1 + hash.N\n"
-     "    let (s1, index_mut_back) ←\n      core.array.Array.index_mut (core.ops.index.IndexMutSlice\n"
-     "        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) values\n        { start := i1, «end» := i3 }\n"
-     "    let s2 ← lift (Array.to_slice «end»)",
-     "wots.chain p e i a 1#u8 i2\n    let i3 ← i1 + hash.N\n"
-     "    let (s1, index_mut_back) ←\n      core.array.Array.index_mut (core.ops.index.IndexMutSlice\n"
-     "        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) values\n        { start := i1, «end» := i3 }\n"
-     "    let s2 ← lift (Array.to_slice «end»)"),
-    ("wots: another target sum", FUNS, "TARGET_SUM : Std.U32 := 160#u32", "TARGET_SUM : Std.U32 := 161#u32"),
-    ("wots: the increment drops the carry", FUNS, "wots.increment_loop a i1", "ok a"),
-    ("wots: the search stops after 2^31 attempts", FUNS, "1#u64 <<< 32#i32", "1#u64 <<< 31#i32"),
-    ("tree: the children are swapped", FUNS, "if i2 = 0#u32", "if i2 = 1#u32"),
-    ("tree: the surrogate is of node 0", FUNS, "hash.SURROGATE 0#u32 z 1#u32", "hash.SURROGATE 0#u32 z 0#u32"),
+    ("wots: the digits of a byte are reversed", "Wots.Digits", "wots.digits_loop", "i2 >>> i6", "i2 >>> i5"),
+    ("wots: the chains of a leaf are one step short", "Wots", "wots.leaf_loop", "a 0#u8 i2", "a 1#u8 i2"),
+    ("wots: another target sum", "Wots", "wots.TARGET_SUM", "160#u32", "161#u32"),
+    ("wots: the increment drops the carry", "Wots.Randomizer", "wots.increment_loop",
+     "wots.increment_loop a i1", "ok a"),
+    ("wots: the search stops after 2^31 attempts", "Wots", "wots.ATTEMPTS", "32#i32", "31#i32"),
+    ("tree: the children are swapped", "Verify", "tree.climb_loop", "if i2 = 0#u32", "if i2 = 1#u32"),
+    ("tree: the surrogate is of node 0", "Keygen", "tree.surrogate", "z 1#u32", "z 0#u32"),
     # Not in RUST: the test of the bound would hash 2^33 one-time keys before it fails.
-    ("scheme: keys over 2^33 leaf indices", FUNS, "if b > tree.HEIGHT", "if b > 33#u32"),
-    ("scheme: one leaf index too many", FUNS, "if i >= i1", "if i > i1"),
-    ("scheme: longer public keys", FUNS, "if i != i1", "if i < i1"),
-    ("scheme: shorter messages", FUNS, "if i2 != hash.MESSAGE_LEN", "if i2 > hash.MESSAGE_LEN"),
+    ("scheme: keys over 2^33 leaf indices", "Keygen", "scheme.keygen", "tree.HEIGHT", "33#u32"),
+    ("scheme: one leaf index too many", "Sign", "scheme.sign", "i >= i1", "i > i1"),
+    ("scheme: longer public keys", "Verify", "scheme.verify", "i != i1", "i < i1"),
+    ("scheme: shorter messages", "Verify", "scheme.verify", "i2 != hash", "i2 > hash"),
+
+    ("neon: a shift right is one to the left", "Lanes.Neon",
+     "core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.shr", "-. i", "ok i"),
+    ("neon: χ negates the other lane", "Lanes.Neon",
+     "core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.chi", "vbcaxq_u64 a c b", "vbcaxq_u64 a b c"),
+    ("kernels: the last round of a hash has the constant before", "Lanes.Permute", "kernels.permute_first",
+     "keccak.RC 23#usize", "keccak.RC 22#usize"),
+    ("lanes: a chain step pads one byte late", "Lanes.Hash.Chain", "lanes.chain_step",
+     "1#u64 <<< 48#i32", "1#u64 <<< 56#i32"),
+    ("lanes: a node loses two bytes of its right child", "Lanes.Hash.Node", "lanes.nodes",
+     "shl t16 48#u32", "shl t16 56#u32"),
+    ("lanes: a leaf's message is padded one word early", "Lanes.Hash.Message", "lanes.leaf_message",
+     "205#usize", "204#usize"),
+    ("lanes: the secrets are padded as Keccak-256", "Lanes.Hash.Secrets", "lanes.secrets", "31#u64", "1#u64"),
+    ("lanes: every lane writes the first state's node", "Lanes.Subtree.Levels", "lanes.scatter_loop",
+     "kernelsLaneInst v k", "kernelsLaneInst v 0#usize"),
+    ("lanes: a level reads its children one after another", "Lanes.Subtree.Levels", "lanes.gather_loop",
+     "2#usize * k", "1#usize * k"),
+    ("lanes: the sum of digits leaves out the last word", "Lanes.Search.DigitSum", "lanes.digit_sum",
+     "i4 + i6", "i4 + 0#u64"),
+    ("lanes: a counter's second carry forgets the middle", "Lanes.Search.Counter", "lanes.Counter.plus",
+     "ok (middle = 0#u64)", "ok true"),
+    ("lanes: the search looks for another sum", "Lanes.Search", "lanes.first_codeword_loop", "160#u64", "161#u64"),
+    ("lanes: the search returns a randomizer past its range", "Lanes.Search", "lanes.search",
+     "else ok «to»", "else ok c"),
+    ("lanes: a chain takes one step too many", "Lanes.Chains.Group", "lanes.group_loop", "j < i4", "j <= i4"),
+    ("lanes: every chain is of the first key", "Lanes.Chains.Steps", "lanes.load_group_loop",
+     "keys i2", "keys 0#usize"),
+    ("lanes: the right child is always the sibling", "Lanes.Verify.Climb", "lanes.order",
+     "chi t1 keep t9", "chi t1 keep t1"),
+    ("lanes: a path is climbed on the wrong side", "Lanes.Verify.Climb", "lanes.climb_level_loop",
+     "i2 = 0#u32", "i2 = 1#u32"),
+    ("lanes: the verifier does not check the sum", "Lanes.Verify.Chains", "lanes.verify_loop0",
+     "if i = 160#u64", "if i > 0#u64"),
+    ("lanes: the verifier compares two words of the root", "Lanes.Verify.Chains", "lanes.same",
+     "ok (i4 = i5)", "ok true"),
+    ("lanes: longer public keys", "Lanes.Verify.Claim", "lanes.Claim.new", "i != i1", "i < i1"),
+    ("signer: the cache of a later block serves an earlier one", "Signer.Signature", "signer.Signer.fill",
+     "«at» = first", "«at» >= first"),
+    ("signer: a leaf index can sign again", "Signer.Sign", "signer.Signer.sign", "next := i4", "next := i3"),
+    ("signer: signing again frees the leaf indices above", "Signer.Sign", "signer.Signer.sign_again_at_used_leaf",
+     "i2 >= self.next", "i2 != self.next"),
+    ("signer: a path has the node, not its sibling", "Signer.Path", "signer.write_path_loop0",
+     "i3 ^^^ 1#u32", "i3 ^^^ 0#u32"),
+    ("signer: a resumed key makes the first nodes again", "Signer.Keygen", "signer.Keygen.advance",
+     "UScalar.cast .U32 i)", "UScalar.cast .U32 0#usize)"),
+    ("signer: an unfinished key", "Signer.Keygen", "signer.Keygen.finish", "i > 0#usize", "i > 1#usize"),
+    ("signer: a batch keeps the verdicts of the lanes that it does not use", "Signer.Verify",
+     "signer.verify_batch_loop", "append out a i4", "append out a width"),
 ]
+# The same, in the model of the x86-64 build: only what differs from the one for Arm.
+PROOF_X86_64 = [
+    ("avx2: a rotation loses its lowest bit", "Lanes.Avx",
+     "core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.xor_rotated", "63#i32", "62#i32"),
+    ("avx2: χ negates the other lane", "Lanes.Avx",
+     "core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.chi", "andnot_si256 b c", "andnot_si256 c b"),
+    ("avx512: another truth table for χ", "Lanes.Avx",
+     "core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.chi", "210#i32", "180#i32"),
+    ("avx512: the upper states read the lower ones", "Lanes.Avx",
+     "core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.get", "k < 4#usize", "k < 5#usize"),
+]
+# (what, definition, text, replacement), in the model of an instruction. The ones of INTEL must also
+# make the proof about its kernels fail, which any computer can check.
+ARM = [
+    ("bcax: the other operand is negated", "core.core_arch.aarch64.neon.generated.vbcaxq_u64",
+     "(b.lane0 &&& ~~~c.lane0)", "(c.lane0 &&& ~~~b.lane0)"),
+    ("eor3: the upper lane has two operands", "core.core_arch.aarch64.neon.generated.veor3q_u64", " ^^^ c.lane1", ""),
+    ("rax1: the upper lane is not rotated", "core.core_arch.aarch64.neon.generated.vrax1q_u64",
+     "b.lane1 1#u32", "b.lane1 0#u32"),
+    ("xar: the rotation is to the left", "core.core_arch.aarch64.neon.generated.vxarq_u64",
+     "b.lane0).bv.rotateRight", "b.lane0).bv.rotateLeft"),
+    ("eor: the upper lane is the lower one", "core.core_arch.arm_shared.neon.generated.veorq_u64",
+     "b.lane1", "b.lane0"),
+    ("combine: the halves are swapped", "core.core_arch.arm_shared.neon.generated.vcombine_u64",
+     "⟨low.lane0, high.lane0⟩", "⟨high.lane0, low.lane0⟩"),
+    ("dup: the upper lane is zero", "core.core_arch.arm_shared.neon.generated.vdupq_n_u64", "⟨a, a⟩", "⟨a, 0#u64⟩"),
+    ("get: always the lower lane", "core.core_arch.arm_shared.neon.generated.vgetq_lane_u64",
+     "else a.lane1", "else a.lane0"),
+    ("ushl: the count is the whole lane, not its last byte", "ushl", "n.bv.setWidth 8", "n.bv"),
+    ("ushl: a negative count does not shift", "ushl", "x.bv >>> (-s).toNat", "x.bv"),
+]
+INTEL = [
+    ("andnot: the other operand is negated", "core.core_arch.x86.avx2._mm256_andnot_si256",
+     "(toLanes64 a.lane) (toLanes64 b.lane)", "(toLanes64 b.lane) (toLanes64 a.lane)"),
+    ("set: the lanes are in the order of the arguments", "core.core_arch.x86.avx._mm256_set_epi64x",
+     "fun d c b a", "fun a b c d"),
+    ("extract: always the first lane", "core.core_arch.x86_64.avx._mm256_extract_epi64",
+     "Fin.ofNat 4 INDEX.val.toNat", "0"),
+    ("extracti64x4: always the lower half", "core.core_arch.x86.avx512f._mm512_extracti64x4_epi64",
+     "4 * (Lanes64.imm8 IMM1.bv % 2)", "0"),
+    ("ternary: the first two operands are swapped", "core.core_arch.x86.avx512f._mm512_ternarylogic_epi64",
+     "(toLanes64 a.lane) (toLanes64 b.lane)", "(toLanes64 b.lane) (toLanes64 a.lane)"),
+]
+
+
+KERNELS = {"neon.rs": "arm64", "avx2.rs": "avx2", "avx512.rs": "avx512f"}
+
+# (what, file, text, replacement)
 KRAKEN = [
     ("vpaddq subtracts", LANES, "a k + b k", "a k - b k"),
     ("vpxor is an or", LANES, "a k ^^^ b k", "a k ||| b k"),
@@ -129,25 +310,73 @@ KRAKEN = [
 ]
 
 
+def needed(path, definition):
+    """What the CPU must have for this bug to run, if anything."""
+    if definition == "ternary" or "._mm512" in definition:
+        return "avx512f"
+    return KERNELS.get(pathlib.Path(path).name)
+
+
+def cpu():
+    """What this CPU has, by the names that `needed` gives."""
+    try:
+        flags = pathlib.Path("/proc/cpuinfo").read_text(encoding="utf-8").split()
+    except FileNotFoundError:
+        flags = []
+    return {platform.machine().replace("aarch64", "arm64"), *flags}
+
+
+def replace(source, old, new, definition=""):
+    """`source` with the bug, or None if the text is not there exactly once."""
+    start, end = 0, len(source)
+    if definition:
+        found = re.search(rf"\bdef\s+{re.escape(definition)}\s.*?(?=\n/--|\n@\[|\Z)", source, re.S)
+        if not found:
+            return None
+        start, end = found.span()
+    if source.count(old, start, end) != 1:
+        return None
+    at = source.index(old, start)
+    return source[:at] + new + source[at + len(old):]
+
+
 def run(command, cwd, **env):
-    done = subprocess.run(command, cwd=cwd, env=os.environ | env, text=True,
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    return done.returncode == 0, done.stdout
+    done = subprocess.Popen(command, cwd=cwd, env=os.environ | env, text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        out, _ = done.communicate(timeout=TIMEOUT)
+    except subprocess.TimeoutExpired:
+        os.killpg(done.pid, signal.SIGKILL)
+        out, _ = done.communicate()
+        return True, f"{out}\nstill running after {TIMEOUT} s"  # a check must fail, not hang
+    return done.returncode == 0, out
 
 
 # Each check gives (the bug could be tried, it passes, output).
 def rust(copy):
-    built, out = run(["cargo", "test", "--release", "--no-run"], copy, CARGO_TARGET_DIR="target")
+    # Without the release build's slow optimizations. Every bug compiles the crate again.
+    env = {"CARGO_TARGET_DIR": "target", "CARGO_PROFILE_RELEASE_LTO": "off",
+           "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "16"}
+    built, out = run(["cargo", "test", "--release", "--no-run"], copy, **env)
     if not built:
         return False, False, out
-    return True, *run(["cargo", "test", "--release"], copy, CARGO_TARGET_DIR="target")
+    return True, *run(["cargo", "test", "--release"], copy, **env)
 
 
-def proof(copy):
-    built, out = run(["lake", "build", "Libxmss.Code.Funs"], copy / LEAN)
-    if not built:
-        return False, False, out
-    return True, *run(["lake", "build"], copy / LEAN)
+def proofs(project, code, modules):
+    def check(copy):
+        if project != LEAN:
+            subprocess.run(["./scripts/assemble_x86_64.sh"], cwd=copy / "verification", check=True)
+        built, out = run(["lake", "build", code], copy / project)
+        if not built:
+            return False, False, out
+        return True, *run(["lake", "build", *modules], copy / project)
+    return check
+
+
+def instructions(copy):
+    passes, out = run(["make", "instructions"], copy / "verification")
+    return passes or "the model differs from the CPU" in out, passes, out
 
 
 def kraken(copy):
@@ -155,6 +384,32 @@ def kraken(copy):
     if not built:
         return False, False, out
     return True, *run(["lake", "build"], copy / CROSSCHECK)
+
+
+def groups():
+    """For each name, the lists of (what, file, definition, text, replacement, check), after a check
+    of the same kind that must pass."""
+    def modules(bugs):
+        return sorted({f"Libxmss.Proofs.{module}" for _, module, *_ in bugs})
+
+    def proof(project, folder, bugs):
+        code = "Libxmss.Code.Funs"
+        return proofs(project, code, modules(bugs)), [
+            (what, f"{folder}/{FUNS}", where, old, new, proofs(project, code, [f"Libxmss.Proofs.{module}"]))
+            for what, module, where, old, new in bugs]
+
+    x86_64_proof, bugs = proof("verification/.x86_64", X86_64, PROOF_X86_64)
+    kernels = proofs("verification/.x86_64", "Libxmss.Code.Funs", ["Libxmss.Proofs.Lanes.Avx"])
+    bugs += [(what, f"{X86_64}/{INSTRUCTIONS}", where, old, new, kernels) for what, where, old, new in INTEL]
+    x86_64 = platform.machine() == "x86_64"
+    return {
+        "rust": [(rust, [(what, file, "", old, new, rust) for what, file, old, new in RUST])],
+        "proof": [proof(LEAN, LEAN, PROOF), (x86_64_proof, bugs)],
+        "instructions": [(instructions, [
+            (what, f"{X86_64 if x86_64 else LEAN}/{INSTRUCTIONS}", where, old, new, instructions)
+            for what, where, old, new in (INTEL if x86_64 else ARM)])],
+        "kraken": [(kraken, [(what, file, "", old, new, kraken) for what, file, old, new in KRAKEN])],
+    }
 
 
 def copy_checkout(copy):
@@ -165,48 +420,44 @@ def copy_checkout(copy):
             (copy / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / name, copy / name)
     # The compiled dependencies are only read, our own modules are built again.
-    for project in LEAN, CROSSCHECK:
+    for project in LEAN, "verification/.x86_64", CROSSCHECK:
         lake = ROOT / project / ".lake"
-        if lake.exists():
-            (copy / project / ".lake").mkdir()
+        if (lake / "packages").exists():
+            (copy / project / ".lake").mkdir(parents=True)
             (copy / project / ".lake/packages").symlink_to((lake / "packages").resolve())
-            if (lake / "build").exists():
-                shutil.copytree(lake / "build", copy / project / ".lake/build")
-
-
-CHECKS = {"rust": (rust, RUST, []), "proof": (proof, PROOF, PENDING),
-          "kraken": (kraken, KRAKEN, [])}
+        if (lake / "build").exists():
+            shutil.copytree(lake / "build", copy / project / ".lake/build")
 
 
 def main(names):
-    failures = 0
+    missed = 0
     with tempfile.TemporaryDirectory() as folder:
         copy = pathlib.Path(folder)
         copy_checkout(copy)
-        for name in names or CHECKS:
-            check, bugs, pending = CHECKS[name]
-            tried, passes, out = check(copy)
-            if not (tried and passes):
-                sys.exit(f"{out[-4000:]}\n{name}: the check does not pass without any bug")
-            for bug in bugs + pending:
-                what, path, old, new = bug
-                source = (copy / path).read_text(encoding="utf-8")
-                if source.count(old) != 1:
-                    sys.exit(f"{path} has {old!r} {source.count(old)} times: update this script")
-                (copy / path).write_text(source.replace(old, new), encoding="utf-8")
+        for name in names or groups():
+            for check, bugs in groups()[name]:
                 tried, passes, out = check(copy)
-                (copy / path).write_text(source, encoding="utf-8")
-                if not tried:
-                    sys.exit(f"{out[-4000:]}\n{name}: this bug does not compile: {what}")
-                if bug in pending:
-                    failures += not passes
-                    result = "pending" if passes else "CAUGHT, so no longer pending"
-                else:
-                    failures += passes
-                    result = "MISSED" if passes else "caught"
-                print(f"{name}: {result}: {what}", flush=True)
-    if failures:
-        sys.exit(f"{failures} planted bugs did not end as expected")
+                if not (tried and passes):
+                    sys.exit(f"{out[-4000:]}\n{name}: the check does not pass without any bug")
+                for what, path, where, old, new, check in bugs:
+                    needs = needed(path, where) if name != "proof" else None  # a proof runs nothing
+                    if needs and needs not in cpu():
+                        print(f"{name}: not tried, as this CPU has no {needs}: {what}", flush=True)
+                        continue
+                    source = (copy / path).read_text(encoding="utf-8")
+                    planted = replace(source, old, new, where)
+                    if planted is None:
+                        sys.exit(f"{path} does not have {old!r} once: update this script")
+                    (copy / path).write_text(planted, encoding="utf-8")
+                    tried, passes, out = check(copy)
+                    (copy / path).write_text(source, encoding="utf-8")
+                    if not tried:
+                        sys.exit(f"{out[-4000:]}\n{name}: this bug does not compile: {what}")
+                    missed += passes
+                    result = "caught" if not passes else "MISSED, still running" if "still running" in out else "MISSED"
+                    print(f"{name}: {result}: {what}", flush=True)
+    if missed:
+        sys.exit(f"{missed} planted bugs were missed")
 
 
 if __name__ == "__main__":

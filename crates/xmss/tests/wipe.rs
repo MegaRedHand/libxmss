@@ -3,8 +3,10 @@
 
 use std::mem::MaybeUninit;
 
+use libxmss::hash::{KEYS, address};
 use libxmss::scheme::{SecretKey, keygen};
 use libxmss::signer::{Keygen, Signer};
+use libxmss::sponge::Sponge;
 
 /// Whether `secret` is in the memory of `value` before and after it is dropped.
 fn before_and_after<T>(value: T, secret: &[u8; 32]) -> (bool, bool) {
@@ -28,14 +30,23 @@ fn before_and_after<T>(value: T, secret: &[u8; 32]) -> (bool, bool) {
 #[test]
 fn seeds_do_not_outlive_their_keys() {
     let seed: [u8; 32] = std::array::from_fn(|i| i as u8 + 1);
-    let secret = || -> SecretKey { keygen(&seed, 0).unwrap().1 };
-    assert_eq!(before_and_after(secret(), &seed), (true, false));
-    assert_eq!(
-        before_and_after(Signer::new(secret(), 0), &seed),
-        (true, false)
-    );
-    let keygen = Keygen::new(&seed, 3, Vec::new()).unwrap();
-    assert_eq!(before_and_after(keygen, &seed), (true, false));
+    // The secret that the randomizers come from, as the specification derives it for `b = 0`.
+    let derived: [u8; 52] = Sponge::new()
+        .absorb(b"leanXMSS\0\0\0\0\0\0\0\0")
+        .absorb(&[0; 4])
+        .absorb(&address(KEYS, 0, 0, 0))
+        .absorb(&seed)
+        .shake256();
+    for x in [seed, derived[20..].try_into().unwrap()] {
+        let secret = || -> SecretKey { keygen(&seed, 0).unwrap().1 };
+        assert_eq!(before_and_after(secret(), &x), (true, false));
+        assert_eq!(
+            before_and_after(Signer::new(secret(), 0), &x),
+            (true, false)
+        );
+        let keygen = Keygen::new(&seed, 0, Vec::new()).unwrap();
+        assert_eq!(before_and_after(keygen, &x), (true, false));
+    }
 }
 
 /// The unsafe code of a small key, for Miri: every engine it can run, and what dropping does.

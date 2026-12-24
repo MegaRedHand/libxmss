@@ -2,7 +2,7 @@
 
 use libxmss::dispatch::{Claim, Counter, Engine, digest_block, hash_of, level_start};
 use libxmss::hash::Hash;
-use libxmss::{tree, wots};
+use libxmss::{scheme, tree, wots};
 
 fn next(x: &mut u64) -> u64 {
     *x ^= *x << 13;
@@ -36,7 +36,8 @@ fn check_search(engine: Engine) {
         let (r, _) = wots::randomizer(&p, &root, e, &m, first).unwrap();
         let template = digest_block(&p, &root, &m, e);
         let r0 = Counter::new(&first);
-        let c = engine.search(&template, r0, 0, 1 << 32);
+        // No further than needed: a wrong search then ends soon.
+        let c = engine.search(&template, r0, 0, 1 << 21);
         let mut expected = first;
         (0..c).for_each(|_| expected = wots::increment(expected));
         assert_eq!(expected, r);
@@ -58,9 +59,65 @@ fn check_refused_batches(engine: Engine) {
     assert!(engine.verify(&claims[1..])[engine.width() - 1]);
 }
 
+/// Two codewords in a row, found by trying: a kernel sees both at once, and must return the first.
+fn check_least(engine: Engine) {
+    let block = digest_block(&[3; 20], &[5; 20], &[9; 40], 196);
+    let r = Counter::new(&[0; 20]);
+    let c = 52_901_285;
+    for before in 0..8 {
+        assert_eq!(engine.search(&block, r, c - before, c + 9), c);
+    }
+    assert_eq!(engine.search(&block, r, c + 1, c + 9), c + 1);
+    // A range that ends within a kernel's lanes.
+    for to in c - 8..=c {
+        assert_eq!(engine.search(&block, r, c - 9, to), to);
+    }
+}
+
+/// The value of `name` in the specification's vectors.
+fn vector(name: &str) -> Vec<u8> {
+    let hex = include_str!("vectors/spec.txt")
+        .lines()
+        .find_map(|line| line.strip_prefix(name)?.strip_prefix(' '))
+        .unwrap();
+    (0..hex.len() / 2)
+        .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap())
+        .collect()
+}
+
+/// Signatures that a single check rejects.
+fn check_each_check(engine: Engine) {
+    let m: [u8; 40] = std::array::from_fn(|i| 0x21 + i as u8);
+    let verify = |public: &[u8], m: &[u8], signature: &[u8]| {
+        engine.verify(&[Claim::new(public, m, signature).unwrap()])[0]
+    };
+    // Only the sum of the digits is wrong.
+    let high = vector("highPublicKey");
+    assert!(verify(&high, &m, &vector("highSignature")));
+    assert!(!verify(&high, &m, &vector("sum159Signature")));
+    assert!(!verify(&high, &m, &vector("sum161Signature")));
+
+    // Only one bit of the root is wrong: signed for another root, with the values of the right key.
+    let seed = [6; 32];
+    let (public, secret) = scheme::keygen(&seed, 0).unwrap();
+    let good = scheme::sign(&secret, 0, &m).unwrap();
+    assert!(verify(&public, &m, &good));
+    let p: Hash = public[..20].try_into().unwrap();
+    for bit in [0, 63, 64, 127, 128, 159] {
+        let mut other = public;
+        other[20 + bit / 8] ^= 1 << (bit % 8);
+        let root = other[20..].try_into().unwrap();
+        let (r, x) = wots::randomizer(&p, &root, 0, &m, [0; 20]).unwrap();
+        let mut signature = good;
+        signature[4..24].copy_from_slice(&r);
+        signature[24..1624].copy_from_slice(&wots::open(&p, &seed, 0, &x));
+        assert!(!verify(&other, &m, &signature), "bit {bit}");
+    }
+}
+
 /// Valid and damaged signatures, in batches of every size, against the scalar verifier.
 fn check_verify(engine: Engine) {
-    use libxmss::scheme::{keygen, sign, verify as scalar};
+    use scheme::{keygen, sign, verify as scalar};
     let mut random = 99;
     let mut signed = Vec::new();
     for b in 0..3 {
@@ -97,9 +154,16 @@ fn check_verify(engine: Engine) {
             );
         }
     }
-    assert!(Claim::new(&[0; 39], &[0; 40], &[0; 2264]).is_none());
-    assert!(Claim::new(&[0; 40], &[0; 41], &[0; 2264]).is_none());
-    assert!(Claim::new(&[0; 40], &[0; 40], &[0; 2263]).is_none());
+    for (public, m, signature) in [
+        (39, 40, 2264),
+        (41, 40, 2264),
+        (40, 39, 2264),
+        (40, 41, 2264),
+        (40, 40, 2263),
+        (40, 40, 2265),
+    ] {
+        assert!(Claim::new(&vec![0; public], &vec![0; m], &vec![0; signature]).is_none());
+    }
 }
 
 fn check_open(engine: Engine) {
@@ -127,6 +191,16 @@ fn subtree() {
 #[test]
 fn search() {
     each(check_search);
+}
+
+#[test]
+fn search_returns_the_least() {
+    each(check_least);
+}
+
+#[test]
+fn verify_needs_every_check() {
+    each(check_each_check);
 }
 
 #[test]

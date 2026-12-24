@@ -13,10 +13,10 @@ path is proven in Lean to return exactly what the
 
 ## Now, next
 
-- **Done:** phases 1 and 2 (2026-12-24, [results](#phase-gates)).
-- **Now:** closing phases 3, 4 and 5 together: the last proofs of the engine, and the checks on it.
+- **Done:** phases 1, 2 and 3 (2026-12-24, [results](#phase-gates)).
+- **Now:** closing phases 4 and 5: the proofs are done; what is left needs an idle machine or an x86-64 CPU.
 - **Next:** phase 6.
-- **Waiting for the owner:** nothing.
+- **Waiting for the owner:** an x86-64 machine with AVX-512, for X-063 and for the benchmarks of X-012.
 
 ## Priorities
 
@@ -75,6 +75,12 @@ In this order. A lower one waits when it conflicts with a higher one.
   faults around them, all fixed: `Keygen::finish` always started at leaf 0, so a restart could reuse
   leaves; an internal verifier accepted more claims than it has lanes; key generation went on from the
   nodes of another key; and several threads panicked where none can start.
+- **Phase 3, 2026-12-24: passed.** G1 to G4 are proven, for the scalar code and the engine, in both
+  models: 31 theorems, only the three standard axioms, and Lean's kernel accepts them a second time. The
+  Rust, its model and the specification agree on 67 inputs. No planted bug is pending: the checks catch
+  the 93 in the Rust, 52 in the models, and 22 in the instructions (10 against an Arm CPU, 12 against
+  Kraken). Six of the 93 are in the x86-64 kernels and were tried without such a CPU: AVX2 under Rosetta,
+  AVX-512 under Miri. The next phase is still the right one.
 
 ## Tasks
 

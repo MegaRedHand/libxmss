@@ -14,10 +14,11 @@
 #                  a semantics of x86-64 written by others, for the instructions that it has
 #   make test-scripts
 #                  tests the scripts of these checks
-#   make proofs    builds the proofs, and checks the axioms and the statements of the main theorems
+#   make proofs    builds the proofs about both models, and checks the axioms and the statements of the
+#                  main theorems. PROJECTS=lean or PROJECTS=.x86_64 for one of them
 #   make statements
 #                  accepts the current statements: rewrites lean/Statements.txt
-#   make recheck   runs Lean's kernel again on the compiled proofs
+#   make recheck   runs Lean's kernel again on the compiled proofs, with the same PROJECTS
 
 # The model is the release build's, the one we ship, plus the overflow checks that a release build
 # leaves out. A proof that the model never panics then also proves that nothing overflows, and
@@ -62,10 +63,10 @@ instructions:
 	cd instructions && cargo build --release
 ifeq ($(ARCH),x86_64)
 	./scripts/assemble_x86_64.sh
-	cd .x86_64 && lake build Libxmss.Code.Funs && ../instructions/target/release/instructions \
+	cd .x86_64 && lake build Libxmss.Code.FunsExternal && ../instructions/target/release/instructions \
 	  | lake env lean --run Instructions.lean $(PARTIAL)
 else
-	cd lean && lake build Libxmss.Code.Funs && ../instructions/target/release/instructions \
+	cd lean && lake build Libxmss.Code.FunsExternal && ../instructions/target/release/instructions \
 	  | lake env lean --run Instructions.lean $(PARTIAL)
 endif
 
@@ -82,19 +83,29 @@ check-model:
 	    .check-model/$$model/Libxmss/Code || exit 1; done
 	rm -rf .check-model
 
-proofs:
-	python3 -I scripts/check_source.py lean
-	cd lean && lake build && lake env lean Axioms.lean 2>&1 \
+# The two Lean projects, one for each model. They share Axioms.lean and Statements.txt, so the same
+# theorems hold for both.
+PROJECTS ?= lean .x86_64
+
+proofs: assemble-x86_64 $(PROJECTS:%=proofs-%)
+
+proofs-%:
+	cmp lean/Axioms.lean $*/Axioms.lean && cmp lean/Statements.txt $*/Statements.txt
+	python3 -I scripts/check_source.py $*
+	cd $* && lake build && lake env lean Axioms.lean 2>&1 \
 	  | python3 -I ../scripts/check_axioms.py Axioms.lean
-	cd lean && python3 -I ../scripts/check_statements.py
+	cd $* && python3 -I ../scripts/check_statements.py
 
 statements:
 	cd lean && lake build && python3 -I ../scripts/check_statements.py --update
 
-# Every module by its name: a compiled file may be left from a source that is gone.
-recheck:
-	cd lean && lake build && lake env lean --run ../scripts/recheck.lean \
-	  $$(find Libxmss -name '*.lean' | sort | sed 's/\.lean$$//; s|/|.|g')
+recheck: assemble-x86_64 $(PROJECTS:%=recheck-%)
+
+# Every module by its name: a compiled file may be left from a source that is gone. A few in each
+# process, which does not free what the modules import.
+recheck-%:
+	cd $* && lake build && find Libxmss -name '*.lean' | sort | sed 's/\.lean$$//; s|/|.|g' \
+	  | xargs -n 5 lake env lean --run ../scripts/recheck.lean
 
 difftest:
 	cd lean && lake build

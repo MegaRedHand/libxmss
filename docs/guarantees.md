@@ -49,17 +49,21 @@ This makes signing the *same* message twice at a leaf safe, which
 - `make proofs` rejects axioms other than Lean's three, and `sorry`, `native_decide`,
   `debug.skipKernelTC` and the like anywhere in `Libxmss/`. `make recheck` runs the kernel again on
   the compiled modules, for a declaration added behind its back.
+- All of this runs twice, for the Arm model and for the x86-64 one, with the same list of theorems and
+  the same statements.
 
 ## The model does what the Rust does
 
 - No theorem covers Charon and Aeneas. `make difftest` runs the compiled Rust, the model and the
   specification on the same Keccak states, messages, keys and signatures, valid and damaged, and the
-  three must agree. Lean interprets the model and the specification.
+  three must agree. Lean interprets the model and the specification. One key, signature and
+  verification go through the fast API, on the scalar kernel and on the Arm one.
 
 ## The checks notice a bug
 
-- `make planted-bugs` plants one bug at a time in the Rust, where a test must fail, and in the model,
-  where a proof must. Its list of pending bugs is what no proof catches yet.
+- `make planted-bugs` plants one bug at a time in the Rust, where a test must fail; in the models,
+  where the proof about the changed function must; and in the models of the instructions, which must
+  then differ from the CPU. A CPU only tries the kernels and the instructions that it has.
 
 ## Side channels
 

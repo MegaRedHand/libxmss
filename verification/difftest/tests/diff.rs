@@ -7,9 +7,11 @@
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 
+use libxmss::dispatch::Engine;
 use libxmss::hash::{FRAME, KEYS, address};
 use libxmss::keccak::keccak_f;
 use libxmss::scheme::{keygen, sign, verify};
+use libxmss::signer::{self, Claim, Keygen};
 use libxmss::sponge::Sponge;
 use libxmss::wots::{digits, increment, is_codeword};
 
@@ -98,6 +100,41 @@ impl Cases {
             hex(&bytes.unwrap_or_default()),
         ));
         out
+    }
+}
+
+/// The fast API on the scalar engine and, where Lean has a model of it, on the vector one. Compiled,
+/// `Keygen` and `Signer` always take the fastest engine: their answers must not depend on it.
+impl Cases {
+    fn fast_verify(&mut self, name: &str, claims: [(&[u8], &[u8], &[u8]); 2]) {
+        let valid = if name == "vector" {
+            let claims =
+                claims.map(|(public, m, signature)| Claim::new(public, m, signature).unwrap());
+            Engine::detect().verify(&claims)[..2].to_vec()
+        } else {
+            claims
+                .map(|(public, m, signature)| signer::verify(public, m, signature))
+                .to_vec()
+        };
+        let line: Vec<String> = claims
+            .iter()
+            .flat_map(|(public, m, signature)| [hex(public), hex(m), hex(signature)])
+            .collect();
+        self.0.push((
+            format!("fast_verify {name} {}", line.join(" ")),
+            format!("{valid:?}"),
+        ));
+    }
+
+    fn fast_sign(&mut self, name: &str, seed: &[u8; 32], b: u32, e: u32, m: &[u8; 40]) {
+        let mut keygen = Keygen::new(seed, b, Vec::new()).unwrap();
+        keygen.advance(1, 1);
+        let (public, mut signer) = keygen.finish(0).unwrap();
+        let signature = signer.sign(e, m).unwrap();
+        self.0.push((
+            format!("fast_sign {name} {} {b} {e} {}", hex(seed), hex(m)),
+            hex(&[&public[..], &signature].concat()),
+        ));
     }
 }
 
@@ -198,6 +235,23 @@ fn cases() -> Vec<(String, String)> {
             }
         }
     }
+    // The model of the vector engine in `../lean` is the one for Arm.
+    let vector = cfg!(target_arch = "aarch64") && Engine::detect().width() == 2;
+    let seed = rng.array();
+    let m = short_search(&mut rng, &seed, 1, 1, true);
+    let (public, key) = keygen(&seed, 1).unwrap();
+    let signature = sign(&key, 1, &m).unwrap();
+    let mut damaged = signature;
+    damaged[700] ^= 4;
+    for name in ["scalar", "vector"] {
+        if name == "vector" && !vector {
+            println!("no fast_sign or fast_verify on a vector engine: this CPU is not the model's");
+            continue;
+        }
+        cases.fast_sign(name, &seed, 1, 1, &m);
+        cases.fast_verify(name, [(&public, &m, &signature), (&public, &m, &damaged)]);
+    }
+
     let (seed, m) = (rng.array(), rng.array());
     assert!(cases.sign(&seed, 0, 1, &m).is_none());
     assert!(cases.sign(&seed, 33, 0, &m).is_none());

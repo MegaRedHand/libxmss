@@ -39,8 +39,10 @@ def fromLe (x : List UInt8) : ℕ := x.foldr (fun b n ↦ b.toNat + 256 * n) 0
 
 def u8 (b : UInt8) : Std.U8 := ⟨b.toBitVec⟩
 
-def slice (x : List UInt8) : Result (Slice Std.U8) :=
-  if h : (x.map u8).length ≤ Usize.max then ok (Slice.from (x.map u8) h) else .fail .panic
+def sliceOf {α : Type} (x : List α) : Result (Slice α) :=
+  if h : x.length ≤ Usize.max then ok (Slice.from x h) else .fail .panic
+
+def slice (x : List UInt8) : Result (Slice Std.U8) := sliceOf (x.map u8)
 
 def array (n : Std.Usize) (x : List UInt8) : Result (Std.Array Std.U8 n) :=
   if h : (x.map u8).length = n.val then ok (Std.Array.from (x.map u8) h) else .fail .panic
@@ -99,6 +101,59 @@ def modelSign (seed : List UInt8) (b e : ℕ) (m : List UInt8) : Result String :
     | none => ok "-"
     | some signature => ok (print (bytes (pk.val ++ signature.val)))
 
+/-! The fast API. In the model, `Engine::detect` evaluates to the scalar engine: the lines say
+which kernel to use. -/
+
+def engine (kernel : String) : dispatch.Engine :=
+  if kernel = "vector" then dispatch.Kind.Neon else dispatch.Kind.Scalar
+
+def claim (x : List UInt8 × List UInt8 × List UInt8) : Result lanes.Claim := do
+  let pk ← slice x.1
+  let m ← slice x.2.1
+  let signature ← slice x.2.2
+  let claim ← lanes.Claim.new pk m signature
+  match claim with
+  | none => .fail .panic
+  | some claim => ok claim
+
+def modelOneFast (x : List UInt8 × List UInt8 × List UInt8) : Result Bool := do
+  let pk ← slice x.1
+  let m ← slice x.2.1
+  let signature ← slice x.2.2
+  signer.verify pk m signature
+
+/-- Two signatures, one after the other or together. -/
+def modelFastVerify (kernel : String) (x y : List UInt8 × List UInt8 × List UInt8) :
+    Result String := do
+  if kernel = "vector" then
+    let claimX ← claim x
+    let claimY ← claim y
+    let claims ← sliceOf [claimX, claimY]
+    let valid ← dispatch.Engine.verify (engine kernel) claims
+    ok (toString (valid.val.take 2))
+  else
+    let validX ← modelOneFast x
+    let validY ← modelOneFast y
+    ok (toString [validX, validY])
+
+/-- `modelSign` by `Keygen` and `Signer`, on one thread. -/
+def modelFastSign (kernel : String) (seed : List UInt8) (b e : ℕ) (m : List UInt8) : Result String := do
+  let seed ← array _ seed
+  let m ← array _ m
+  let keygen ← signer.Keygen.new seed (u32 b) (alloc.vec.Vec.new _)
+  match keygen with
+  | none => ok "-"
+  | some keygen =>
+    let keygen ← keygen.advance 1#usize 1#usize
+    let made ← keygen.finish 0#u64
+    match made with
+    | none => ok "-"
+    | some (pk, made) =>
+      let (signature, _) ← signer.Signer.sign { made with engine := engine kernel } (u32 e) m
+      match signature with
+      | .Err _ => ok "-"
+      | .Ok signature => ok (print (bytes (pk.val ++ signature.val)))
+
 /-! ## The specification -/
 
 def specKeccakF (x : List UInt8) : String :=
@@ -129,6 +184,14 @@ def both (line : List String) : String × String :=
   | ["sign", seed, b, e, m] =>
     let (seed, b, e, m) := (parse seed, b.toNat!, e.toNat!, parse m)
     (answer (modelSign seed b e m), specSign seed b e m)
+  | ["fast_verify", kernel, pk, m, signature, pk', m', signature'] =>
+    let spec (pk m signature : String) := run (Spec.verify (parse pk) (parse m) (parse signature))
+    (answer (modelFastVerify kernel (parse pk, parse m, parse signature)
+        (parse pk', parse m', parse signature')),
+      toString [spec pk m signature, spec pk' m' signature'])
+  | ["fast_sign", kernel, seed, b, e, m] =>
+    let (seed, b, e, m) := (parse seed, b.toNat!, e.toNat!, parse m)
+    (answer (modelFastSign kernel seed b e m), specSign seed b e m)
   | _ => ("BAD INPUT", "BAD INPUT")
 
 def main : IO Unit := do

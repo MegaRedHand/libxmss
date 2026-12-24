@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- X-060, X-061: the checks cover the fast engine. Every planted bug is caught, none is pending, and
+  `make planted-bugs` also changes the models of the instructions. `make difftest` runs the fast API.
+- `make proofs` and `make recheck` check the x86-64 project too.
 - X-065: [docs/trust.md](docs/trust.md) lists all that is trusted, assumed or out of scope.
 - X-044: `signer::Keygen` stops and goes on, with the same key; `Keygen.restart` proves that a signer
   made again from what was stored never reuses a leaf.
@@ -14,8 +17,7 @@
   and never to panic.
 - X-010: Keccak-256 and SHAKE256 proven equal to the specification, for every length.
 - X-061: `make planted-bugs` plants bugs in the Rust and in its model. The tests catch every one,
-  after a new test of the randomizer's increment. The proofs catch the ones in Keccak-f, and the
-  others are listed as pending.
+  after a new test of the randomizer's increment.
 - X-060: `make difftest` runs the Rust, its Lean model and the specification on the same inputs.
 - X-062: `make proofs` fails if a main theorem's statement is not the committed one, or on `sorry`,
   `debug.skipKernelTC` and other ways around the kernel. `make recheck` runs the kernel again.

@@ -47,6 +47,52 @@ fn a_leaf_index_signs_once() {
     assert_eq!(signer.next_leaf(), 4);
 }
 
+/// Signing again uses up a new leaf index, and frees none. So does a signer made again.
+#[test]
+fn a_leaf_index_stays_used() {
+    let m = [7; 40];
+    let (_, mut signer) = keygen(&[1; 32], 2);
+    signer.prepare(2);
+    signer.prepare(4);
+    assert_eq!(signer.next_leaf(), 0);
+    let second = signer.sign_again_at_used_leaf(1, &m).unwrap();
+    assert_eq!(signer.next_leaf(), 2);
+    assert!(signer.sign_again_at_used_leaf(0, &m).is_ok());
+    assert_eq!(signer.sign(1, &m), Err(Refused::Used));
+    assert_eq!(
+        signer.sign_again_at_used_leaf(4, &m),
+        Err(Refused::OutOfRange)
+    );
+    assert_eq!(signer.next_leaf(), 2);
+
+    let (_, secret) = scheme::keygen(&[1; 32], 2).unwrap();
+    let mut again = Signer::new(secret, signer.next_leaf());
+    assert_eq!(again.next_leaf(), 2);
+    assert_eq!(again.sign(1, &m), Err(Refused::Used));
+    assert_eq!(again.sign_again_at_used_leaf(1, &m), Ok(second));
+    assert!(again.sign(2, &m).is_ok());
+}
+
+/// Messages found by trying, at which threads that share the search could go wrong: the randomizer
+/// is the last one of a thread's range, or the next range has one too, which its thread finds later.
+#[test]
+fn threads_find_the_least_randomizer() {
+    let (_, mut signer) = keygen(&[6; 32], 0);
+    for i in [978, 4178] {
+        let mut m = [0; 40];
+        m[..8].copy_from_slice(&u64::to_le_bytes(i));
+        signer = signer.with_threads(1);
+        let one = signer.sign_again_at_used_leaf(0, &m).unwrap();
+        for threads in [2, 3, 8] {
+            signer = signer.with_threads(threads);
+            // Which thread ends first varies.
+            for _ in 0..50 {
+                assert_eq!(signer.sign_again_at_used_leaf(0, &m), Ok(one));
+            }
+        }
+    }
+}
+
 /// A signer made again from the stored nodes goes on where the last one stopped.
 #[test]
 fn a_restart_does_not_reuse_leaf_indices() {
@@ -83,13 +129,23 @@ fn key_generation_resumes() {
         nodes = keygen.nodes().to_vec();
         assert!(keygen.finish(0).is_none());
     }
-    assert!(Keygen::new(&seed, 12, vec![[0; 20]; 5]).is_none());
+    let mut keygen = Keygen::new(&seed, 13, Vec::new()).unwrap();
+    // Each thread makes several nodes.
+    keygen.advance(5, 2);
+    assert_eq!(keygen.left(), 3);
+    keygen.advance(100, 2);
+    assert_eq!(
+        keygen.finish(0).unwrap().0,
+        scheme::keygen(&seed, 13).unwrap().0
+    );
     let mut keygen = Keygen::new(&seed, 12, Vec::new()).unwrap();
     keygen.advance(2, 1);
     let nodes = keygen.nodes().to_vec();
     assert!(Keygen::new(&seed, 13, nodes.clone()).is_none());
     assert!(Keygen::new(&[8; 32], 12, nodes.clone()).is_none());
-    assert!(Keygen::new(&seed, 12, nodes).is_some());
+    assert!(Keygen::new(&seed, 12, nodes.clone()).is_some());
+    let too_many = [nodes, vec![[0; 20]; 3]].concat();
+    assert!(Keygen::new(&seed, 12, too_many).is_none());
     assert!(Keygen::new(&seed, 33, Vec::new()).is_none());
 }
 
