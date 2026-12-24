@@ -21,20 +21,100 @@ set_option maxRecDepth 2048
 
 namespace libxmss
 
-/-- [libxmss::keccak::RC]
-    Source: 'crates/xmss/src/keccak.rs', lines 7:0-32:2
+/-- [libxmss::hash::N]
+    Source: 'crates/xmss/src/hash.rs', lines 6:0-6:24
+    Visibility: public -/
+@[global_simps, irreducible] def hash.N : Std.Usize := 20#usize
+
+/-- [libxmss::hash::MESSAGE_LEN]
+    Source: 'crates/xmss/src/hash.rs', lines 8:0-8:34
+    Visibility: public -/
+@[global_simps, irreducible] def hash.MESSAGE_LEN : Std.Usize := 40#usize
+
+/-- [libxmss::hash::CHAIN]
+    Source: 'crates/xmss/src/hash.rs', lines 14:0-14:24
+    Visibility: public -/
+@[global_simps, irreducible] def hash.CHAIN : Std.U8 := 0#u8
+
+/-- [libxmss::hash::WOTS_PK]
+    Source: 'crates/xmss/src/hash.rs', lines 15:0-15:26
+    Visibility: public -/
+@[global_simps, irreducible] def hash.WOTS_PK : Std.U8 := 1#u8
+
+/-- [libxmss::hash::TREE]
+    Source: 'crates/xmss/src/hash.rs', lines 16:0-16:23
+    Visibility: public -/
+@[global_simps, irreducible] def hash.TREE : Std.U8 := 2#u8
+
+/-- [libxmss::hash::WOTS_PRF]
+    Source: 'crates/xmss/src/hash.rs', lines 17:0-17:27
+    Visibility: public -/
+@[global_simps, irreducible] def hash.WOTS_PRF : Std.U8 := 5#u8
+
+/-- [libxmss::hash::SURROGATE]
+    Source: 'crates/xmss/src/hash.rs', lines 18:0-18:28
+    Visibility: public -/
+@[global_simps, irreducible] def hash.SURROGATE : Std.U8 := 8#u8
+
+/-- [libxmss::hash::KEYS]
+    Source: 'crates/xmss/src/hash.rs', lines 19:0-19:23
+    Visibility: public -/
+@[global_simps, irreducible] def hash.KEYS : Std.U8 := 9#u8
+
+/-- [libxmss::hash::FRAME]
+    Source: 'crates/xmss/src/hash.rs', lines 22:0-25:2
     Visibility: public -/
 @[global_simps, irreducible]
-def keccak.RC : Array Std.U64 24#usize :=
-  Array.make 24#usize [
-    1#u64, 32898#u64, 9223372036854808714#u64, 9223372039002292224#u64,
-    32907#u64, 2147483649#u64, 9223372039002292353#u64,
-    9223372036854808585#u64, 138#u64, 136#u64, 2147516425#u64, 2147483658#u64,
-    2147516555#u64, 9223372036854775947#u64, 9223372036854808713#u64,
-    9223372036854808579#u64, 9223372036854808578#u64, 9223372036854775936#u64,
-    32778#u64, 9223372039002259466#u64, 9223372039002292353#u64,
-    9223372036854808704#u64, 2147483649#u64, 9223372039002292232#u64
+def hash.FRAME : Array Std.U8 20#usize :=
+  Array.make 20#usize [
+    0#u8, 18#u8, 108#u8, 101#u8, 97#u8, 110#u8, 88#u8, 77#u8, 83#u8, 83#u8,
+    58#u8, 49#u8, 54#u8, 48#u8, 45#u8, 118#u8, 49#u8, 0#u8, 0#u8, 0#u8
     ]
+
+/-- [libxmss::hash::address]:
+    Source: 'crates/xmss/src/hash.rs', lines 28:0-36:1
+    Visibility: public -/
+def hash.address
+  (kind : Std.U8) (keypair : Std.U32) (word2 : Std.U32) (word3 : Std.U32) :
+  Result (Array Std.U8 22#usize)
+  := do
+  let k ← lift (core.num.U32.to_be_bytes keypair)
+  let a ← lift (core.num.U32.to_be_bytes word2)
+  let b ← lift (core.num.U32.to_be_bytes word3)
+  let i ← Array.index_usize k 0#usize
+  let i1 ← Array.index_usize k 1#usize
+  let i2 ← Array.index_usize k 2#usize
+  let i3 ← Array.index_usize k 3#usize
+  let i4 ← Array.index_usize a 0#usize
+  let i5 ← Array.index_usize a 1#usize
+  let i6 ← Array.index_usize a 2#usize
+  let i7 ← Array.index_usize a 3#usize
+  let i8 ← Array.index_usize b 0#usize
+  let i9 ← Array.index_usize b 1#usize
+  let i10 ← Array.index_usize b 2#usize
+  let i11 ← Array.index_usize b 3#usize
+  ok
+    (Array.make 22#usize [
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, kind, i, i1, i2,
+      i3, i4, i5, i6, i7, i8, i9, i10, i11
+      ])
+
+/-- [libxmss::sponge::byte_at]:
+    Source: 'crates/xmss/src/sponge.rs', lines 21:0-23:1 -/
+def sponge.byte_at
+  (state : Array Std.U64 25#usize) («at» : Std.Usize) : Result Std.U8 := do
+  let i ← «at» / 8#usize
+  let i1 ← Array.index_usize state i
+  let i2 ← «at» % 8#usize
+  let i3 ← lift (UScalar.cast .U32 i2)
+  let i4 ← 8#u32 * i3
+  let i5 ← i1 >>> i4
+  ok (UScalar.cast .U8 i5)
+
+/-- [libxmss::sponge::RATE]
+    Source: 'crates/xmss/src/sponge.rs', lines 6:0-6:28
+    Visibility: public -/
+@[global_simps, irreducible] def sponge.RATE : Std.Usize := 136#usize
 
 /-- [libxmss::keccak::round]:
     Source: 'crates/xmss/src/keccak.rs', lines 36:0-99:1
@@ -229,6 +309,21 @@ def keccak.round
       i114, i117, i120, i123, i126, i129, i132, i135, i138, i141, i144
       ])
 
+/-- [libxmss::keccak::RC]
+    Source: 'crates/xmss/src/keccak.rs', lines 7:0-32:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def keccak.RC : Array Std.U64 24#usize :=
+  Array.make 24#usize [
+    1#u64, 32898#u64, 9223372036854808714#u64, 9223372039002292224#u64,
+    32907#u64, 2147483649#u64, 9223372039002292353#u64,
+    9223372036854808585#u64, 138#u64, 136#u64, 2147516425#u64, 2147483658#u64,
+    2147516555#u64, 9223372036854775947#u64, 9223372036854808713#u64,
+    9223372036854808579#u64, 9223372036854808578#u64, 9223372036854775936#u64,
+    32778#u64, 9223372039002259466#u64, 9223372039002292353#u64,
+    9223372036854808704#u64, 2147483649#u64, 9223372039002292232#u64
+    ]
+
 /-- [libxmss::keccak::keccak_f]: loop 0:
     Source: 'crates/xmss/src/keccak.rs', lines 105:4-108:5
     Visibility: public -/
@@ -253,5 +348,1120 @@ partial_fixpoint
 def keccak.keccak_f
   (state : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do
   keccak.keccak_f_loop state 0#usize
+
+/-- [libxmss::sponge::{libxmss::sponge::Sponge}::squeeze]: loop 0:
+    Source: 'crates/xmss/src/sponge.rs', lines 62:8-70:9 -/
+@[rust_loop]
+def sponge.Sponge.squeeze_loop
+  {L : Std.Usize} (self : sponge.Sponge) (out : Array Std.U8 L) (i : Std.Usize)
+  :
+  Result (Array Std.U8 L)
+  := do
+  if i < L
+  then
+    let (a, i1) ←
+      if self.at = sponge.RATE
+      then do
+           let a1 ← keccak.keccak_f self.state
+           ok (a1, 0#usize)
+      else ok (self.state, self.at)
+    let i2 ← sponge.byte_at a i1
+    let a1 ← Array.update out i i2
+    let i3 ← i1 + 1#usize
+    let i4 ← i + 1#usize
+    sponge.Sponge.squeeze_loop { state := a, «at» := i3 } a1 i4
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::sponge::{libxmss::sponge::Sponge}::squeeze]:
+    Source: 'crates/xmss/src/sponge.rs', lines 59:4-72:5 -/
+def sponge.Sponge.squeeze
+  (L : Std.Usize) (self : sponge.Sponge) : Result (Array Std.U8 L) := do
+  let out := Array.repeat L 0#u8
+  sponge.Sponge.squeeze_loop self out 0#usize
+
+/-- [libxmss::sponge::xor_byte]:
+    Source: 'crates/xmss/src/sponge.rs', lines 16:0-18:1 -/
+def sponge.xor_byte
+  (state : Array Std.U64 25#usize) («at» : Std.Usize) (byte : Std.U8) :
+  Result (Array Std.U64 25#usize)
+  := do
+  let i ← lift (UScalar.cast .U64 byte)
+  let i1 ← «at» % 8#usize
+  let i2 ← lift (UScalar.cast .U32 i1)
+  let i3 ← 8#u32 * i2
+  let i4 ← i <<< i3
+  let i5 ← «at» / 8#usize
+  let i6 ← Array.index_usize state i5
+  let i7 ← lift (i6 ^^^ i4)
+  Array.update state i5 i7
+
+/-- [libxmss::sponge::{libxmss::sponge::Sponge}::pad]:
+    Source: 'crates/xmss/src/sponge.rs', lines 49:4-56:5 -/
+def sponge.Sponge.pad
+  (self : sponge.Sponge) (first : Std.U8) : Result sponge.Sponge := do
+  let a ← sponge.xor_byte self.state self.at first
+  let i ← sponge.RATE - 1#usize
+  let a1 ← sponge.xor_byte a i 128#u8
+  let a2 ← keccak.keccak_f a1
+  ok { state := a2, «at» := 0#usize }
+
+/-- [libxmss::sponge::{libxmss::sponge::Sponge}::keccak256]:
+    Source: 'crates/xmss/src/sponge.rs', lines 75:4-77:5
+    Visibility: public -/
+def sponge.Sponge.keccak256
+  (L : Std.Usize) (self : sponge.Sponge) : Result (Array Std.U8 L) := do
+  let s ← sponge.Sponge.pad self 1#u8
+  sponge.Sponge.squeeze L s
+
+/-- [libxmss::sponge::{libxmss::sponge::Sponge}::absorb]: loop 0:
+    Source: 'crates/xmss/src/sponge.rs', lines 36:8-44:9
+    Visibility: public -/
+@[rust_loop]
+def sponge.Sponge.absorb_loop
+  (self : sponge.Sponge) (data : Slice Std.U8) (i : Std.Usize) :
+  Result sponge.Sponge
+  := do
+  let i1 := Slice.len data
+  if i < i1
+  then
+    let i2 ← Slice.index_usize data i
+    let a ← sponge.xor_byte self.state self.at i2
+    let i3 ← self.at + 1#usize
+    let (a1, i4) ←
+      if i3 = sponge.RATE
+      then do
+           let a2 ← keccak.keccak_f a
+           ok (a2, 0#usize)
+      else ok (a, i3)
+    let i5 ← i + 1#usize
+    sponge.Sponge.absorb_loop { state := a1, «at» := i4 } data i5
+  else ok self
+partial_fixpoint
+
+/-- [libxmss::sponge::{libxmss::sponge::Sponge}::absorb]:
+    Source: 'crates/xmss/src/sponge.rs', lines 34:4-46:5
+    Visibility: public -/
+@[reducible]
+def sponge.Sponge.absorb
+  (self : sponge.Sponge) (data : Slice Std.U8) : Result sponge.Sponge := do
+  sponge.Sponge.absorb_loop self data 0#usize
+
+/-- [libxmss::sponge::{libxmss::sponge::Sponge}::new]:
+    Source: 'crates/xmss/src/sponge.rs', lines 26:4-31:5
+    Visibility: public -/
+def sponge.Sponge.new : Result sponge.Sponge := do
+  let a := Array.repeat 25#usize 0#u64
+  ok { state := a, «at» := 0#usize }
+
+/-- [libxmss::hash::th]:
+    Source: 'crates/xmss/src/hash.rs', lines 39:0-45:1
+    Visibility: public -/
+def hash.th
+  (p : Array Std.U8 20#usize) (address : Array Std.U8 22#usize)
+  (x : Slice Std.U8) :
+  Result (Array Std.U8 20#usize)
+  := do
+  let s ← sponge.Sponge.new
+  let s1 ← lift (Array.to_slice p)
+  let s2 ← sponge.Sponge.absorb s s1
+  let s3 ← lift (Array.to_slice address)
+  let s4 ← sponge.Sponge.absorb s2 s3
+  let s5 ← sponge.Sponge.absorb s4 x
+  sponge.Sponge.keccak256 20#usize s5
+
+/-- [libxmss::hash::th2]:
+    Source: 'crates/xmss/src/hash.rs', lines 48:0-55:1
+    Visibility: public -/
+def hash.th2
+  (p : Array Std.U8 20#usize) (address : Array Std.U8 22#usize)
+  (x : Array Std.U8 20#usize) (y : Array Std.U8 20#usize) :
+  Result (Array Std.U8 20#usize)
+  := do
+  let s ← sponge.Sponge.new
+  let s1 ← lift (Array.to_slice p)
+  let s2 ← sponge.Sponge.absorb s s1
+  let s3 ← lift (Array.to_slice address)
+  let s4 ← sponge.Sponge.absorb s2 s3
+  let s5 ← lift (Array.to_slice x)
+  let s6 ← sponge.Sponge.absorb s4 s5
+  let s7 ← lift (Array.to_slice y)
+  let s8 ← sponge.Sponge.absorb s6 s7
+  sponge.Sponge.keccak256 20#usize s8
+
+/-- [libxmss::sponge::{libxmss::sponge::Sponge}::shake256]:
+    Source: 'crates/xmss/src/sponge.rs', lines 80:4-82:5
+    Visibility: public -/
+def sponge.Sponge.shake256
+  (L : Std.Usize) (self : sponge.Sponge) : Result (Array Std.U8 L) := do
+  let s ← sponge.Sponge.pad self 31#u8
+  sponge.Sponge.squeeze L s
+
+/-- [libxmss::hash::secrets]:
+    Source: 'crates/xmss/src/hash.rs', lines 58:0-64:1
+    Visibility: public -/
+def hash.secrets
+  (L : Std.Usize) (p : Array Std.U8 20#usize) (address : Array Std.U8 22#usize)
+  (seed : Array Std.U8 32#usize) :
+  Result (Array Std.U8 L)
+  := do
+  let s ← sponge.Sponge.new
+  let s1 ← lift (Array.to_slice p)
+  let s2 ← sponge.Sponge.absorb s s1
+  let s3 ← lift (Array.to_slice address)
+  let s4 ← sponge.Sponge.absorb s2 s3
+  let s5 ← lift (Array.to_slice seed)
+  let s6 ← sponge.Sponge.absorb s4 s5
+  sponge.Sponge.shake256 L s6
+
+/-- [libxmss::hash::hash_at]:
+    Source: 'crates/xmss/src/hash.rs', lines 67:0-71:1
+    Visibility: public -/
+def hash.hash_at
+  (x : Slice Std.U8) («at» : Std.Usize) :
+  Result (Array Std.U8 20#usize)
+  := do
+  let out := Array.repeat 20#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let i ← «at» + hash.N
+  let s1 ←
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) x { start := «at», «end» := i }
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  ok (to_slice_mut_back s2)
+
+/-- [libxmss::scheme::CACHED]
+    Source: 'crates/xmss/src/scheme.rs', lines 11:0-11:27
+    Visibility: public -/
+@[global_simps, irreducible] def scheme.CACHED : Std.U32 := 10#u32
+
+/-- [libxmss::scheme::PUBLIC_KEY_LEN]
+    Source: 'crates/xmss/src/scheme.rs', lines 13:0-13:40
+    Visibility: public -/
+@[global_simps, irreducible]
+def scheme.PUBLIC_KEY_LEN : Result Std.Usize := 2#usize * hash.N
+
+/-- [libxmss::wots::V]
+    Source: 'crates/xmss/src/wots.rs', lines 9:0-9:24
+    Visibility: public -/
+@[global_simps, irreducible] def wots.V : Std.Usize := 80#usize
+
+/-- [libxmss::wots::VALUES_LEN]
+    Source: 'crates/xmss/src/wots.rs', lines 15:0-15:36
+    Visibility: public -/
+@[global_simps, irreducible]
+def wots.VALUES_LEN : Result Std.Usize := wots.V * hash.N
+
+/-- [libxmss::tree::PATH_LEN]
+    Source: 'crates/xmss/src/tree.rs', lines 11:0-11:35
+    Visibility: public -/
+@[global_simps, irreducible]
+def tree.PATH_LEN : Result Std.Usize := 32#usize * hash.N
+
+/-- [libxmss::scheme::SIGNATURE_LEN]
+    Source: 'crates/xmss/src/scheme.rs', lines 15:0-15:63
+    Visibility: public -/
+@[global_simps, irreducible]
+def scheme.SIGNATURE_LEN : Result Std.Usize := do
+  let i ← 4#usize + hash.N
+  let i1 ← wots.VALUES_LEN
+  let i2 ← i + i1
+  let i3 ← tree.PATH_LEN
+  i2 + i3
+
+/-- [libxmss::scheme::cached]:
+    Source: 'crates/xmss/src/scheme.rs', lines 32:0-34:1 -/
+def scheme.cached (b : Std.U32) : Result Std.U32 := do
+  if b < scheme.CACHED
+  then ok b
+  else ok scheme.CACHED
+
+/-- [libxmss::scheme::key_values]:
+    Source: 'crates/xmss/src/scheme.rs', lines 37:0-52:1 -/
+def scheme.key_values
+  (seed : Array Std.U8 32#usize) (b : Std.U32) :
+  Result ((Array Std.U8 20#usize) × (Array Std.U8 32#usize))
+  := do
+  let i ← 1#u64 <<< b
+  let i1 ← i - 1#u64
+  let last ← lift (UScalar.cast .U32 i1)
+  let s ← sponge.Sponge.new
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 16#usize [
+        108#u8, 101#u8, 97#u8, 110#u8, 88#u8, 77#u8, 83#u8, 83#u8, 0#u8, 0#u8,
+        0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8
+        ]))
+  let s2 ← sponge.Sponge.absorb s s1
+  let a ← lift (core.num.U32.to_be_bytes last)
+  let s3 ← lift (Array.to_slice a)
+  let s4 ← sponge.Sponge.absorb s2 s3
+  let a1 ← hash.address hash.KEYS 0#u32 0#u32 0#u32
+  let s5 ← lift (Array.to_slice a1)
+  let s6 ← sponge.Sponge.absorb s4 s5
+  let s7 ← lift (Array.to_slice seed)
+  let s8 ← sponge.Sponge.absorb s6 s7
+  let out ← sponge.Sponge.shake256 52#usize s8
+  let prf := Array.repeat 32#usize 0#u8
+  let (s9, to_slice_mut_back) ← lift (Array.to_slice_mut prf)
+  let i2 ← hash.N + 32#usize
+  let s10 ←
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) out
+      { start := hash.N, «end» := i2 }
+  let s11 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s9 s10
+  let s12 ← lift (Array.to_slice out)
+  let a2 ← hash.hash_at s12 0#usize
+  let prf1 := to_slice_mut_back s11
+  ok (a2, prf1)
+
+/-- [libxmss::scheme::single]:
+    Source: 'crates/xmss/src/scheme.rs', lines 56:0-60:1 -/
+def scheme.single
+  (node : Array Std.U8 20#usize) :
+  Result (alloc.vec.Vec (Array Std.U8 20#usize))
+  := do
+  alloc.vec.Vec.push (alloc.vec.Vec.new (Array Std.U8 20#usize)) node
+
+/-- [libxmss::tree::surrogate]:
+    Source: 'crates/xmss/src/tree.rs', lines 73:0-75:1
+    Visibility: public -/
+def tree.surrogate
+  (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (z : Std.U32) :
+  Result (Array Std.U8 20#usize)
+  := do
+  let a ← hash.address hash.SURROGATE 0#u32 z 1#u32
+  hash.secrets 20#usize p a seed
+
+/-- [libxmss::tree::node]:
+    Source: 'crates/xmss/src/tree.rs', lines 14:0-16:1
+    Visibility: public -/
+def tree.node
+  (p : Array Std.U8 20#usize) (z : Std.U32) (j : Std.U32)
+  (left : Array Std.U8 20#usize) (right : Array Std.U8 20#usize) :
+  Result (Array Std.U8 20#usize)
+  := do
+  let a ← hash.address hash.TREE 0#u32 z j
+  hash.th2 p a left right
+
+/-- [libxmss::tree::level_above]: loop 0:
+    Source: 'crates/xmss/src/tree.rs', lines 53:4-56:5
+    Visibility: public -/
+@[rust_loop]
+def tree.level_above_loop
+  (p : Array Std.U8 20#usize) (z : Std.U32) (first : Std.U32)
+  (low : Slice (Array Std.U8 20#usize))
+  (out : alloc.vec.Vec (Array Std.U8 20#usize)) (half : Std.Usize)
+  (j : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 20#usize))
+  := do
+  if j < half
+  then
+    let i ← lift (UScalar.cast .U32 j)
+    let i1 ← first + i
+    let i2 ← 2#usize * j
+    let a ← Slice.index_usize low i2
+    let i3 ← i2 + 1#usize
+    let a1 ← Slice.index_usize low i3
+    let a2 ← tree.node p z i1 a a1
+    let out1 ← alloc.vec.Vec.push out a2
+    let j1 ← j + 1#usize
+    tree.level_above_loop p z first low out1 half j1
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::tree::level_above]:
+    Source: 'crates/xmss/src/tree.rs', lines 49:0-58:1
+    Visibility: public -/
+def tree.level_above
+  (p : Array Std.U8 20#usize) (z : Std.U32) (first : Std.U32)
+  (low : Slice (Array Std.U8 20#usize)) :
+  Result (alloc.vec.Vec (Array Std.U8 20#usize))
+  := do
+  let i := Slice.len low
+  let half ← i / 2#usize
+  tree.level_above_loop p z first low (alloc.vec.Vec.new (Array Std.U8
+    20#usize)) half 0#usize
+
+/-- [libxmss::wots::wots_secrets]:
+    Source: 'crates/xmss/src/wots.rs', lines 63:0-65:1
+    Visibility: public -/
+def wots.wots_secrets
+  (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (e : Std.U32) :
+  Result (Array Std.U8 1600#usize)
+  := do
+  let a ← hash.address hash.WOTS_PRF e 0#u32 0#u32
+  hash.secrets 1600#usize p a seed
+
+/-- [libxmss::wots::chain]: loop 0:
+    Source: 'crates/xmss/src/wots.rs', lines 25:4-28:5
+    Visibility: public -/
+@[rust_loop]
+def wots.chain_loop
+  (p : Array Std.U8 20#usize) (e : Std.U32) (i : Std.Usize) (stop : Std.U8)
+  (value : Array Std.U8 20#usize) (j : Std.U8) :
+  Result (Array Std.U8 20#usize)
+  := do
+  if j < stop
+  then
+    let i1 ← lift (UScalar.cast .U32 i)
+    let i2 ← lift (UScalar.cast .U32 j)
+    let a ← hash.address hash.CHAIN e i1 i2
+    let s ← lift (Array.to_slice value)
+    let value1 ← hash.th p a s
+    let j1 ← j + 1#u8
+    wots.chain_loop p e i stop value1 j1
+  else ok value
+partial_fixpoint
+
+/-- [libxmss::wots::chain]:
+    Source: 'crates/xmss/src/wots.rs', lines 22:0-30:1
+    Visibility: public -/
+@[reducible]
+def wots.chain
+  (p : Array Std.U8 20#usize) (e : Std.U32) (i : Std.Usize)
+  (value : Array Std.U8 20#usize) (start : Std.U8) (stop : Std.U8) :
+  Result (Array Std.U8 20#usize)
+  := do
+  wots.chain_loop p e i stop value start
+
+/-- [libxmss::wots::W]
+    Source: 'crates/xmss/src/wots.rs', lines 11:0-11:20
+    Visibility: public -/
+@[global_simps, irreducible] def wots.W : Std.U8 := 4#u8
+
+/-- [libxmss::wots::leaf]: loop 0:
+    Source: 'crates/xmss/src/wots.rs', lines 71:4-75:5
+    Visibility: public -/
+@[rust_loop]
+def wots.leaf_loop
+  (p : Array Std.U8 20#usize) (e : Std.U32) (values : Array Std.U8 1600#usize)
+  (i : Std.Usize) :
+  Result (Array Std.U8 1600#usize)
+  := do
+  if i < wots.V
+  then
+    let s ← lift (Array.to_slice values)
+    let i1 ← i * hash.N
+    let a ← hash.hash_at s i1
+    let i2 ← wots.W - 1#u8
+    let «end» ← wots.chain p e i a 0#u8 i2
+    let i3 ← i1 + hash.N
+    let (s1, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) values
+        { start := i1, «end» := i3 }
+    let s2 ← lift (Array.to_slice «end»)
+    let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s2
+    let i4 ← i + 1#usize
+    let values1 := index_mut_back s3
+    wots.leaf_loop p e values1 i4
+  else ok values
+partial_fixpoint
+
+/-- [libxmss::wots::leaf]:
+    Source: 'crates/xmss/src/wots.rs', lines 68:0-77:1
+    Visibility: public -/
+def wots.leaf
+  (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (e : Std.U32) :
+  Result (Array Std.U8 20#usize)
+  := do
+  let values ← wots.wots_secrets p seed e
+  let values1 ← wots.leaf_loop p e values 0#usize
+  let a ← hash.address hash.WOTS_PK e 0#u32 0#u32
+  let s ← lift (Array.to_slice values1)
+  hash.th p a s
+
+/-- [libxmss::tree::leaves]: loop 0:
+    Source: 'crates/xmss/src/tree.rs', lines 41:4-44:5
+    Visibility: public -/
+@[rust_loop]
+def tree.leaves_loop
+  (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (first : Std.U32)
+  (count : Std.U32) (out : alloc.vec.Vec (Array Std.U8 20#usize)) (j : Std.U32)
+  :
+  Result (alloc.vec.Vec (Array Std.U8 20#usize))
+  := do
+  if j < count
+  then
+    let i ← first + j
+    let a ← wots.leaf p seed i
+    let out1 ← alloc.vec.Vec.push out a
+    let j1 ← j + 1#u32
+    tree.leaves_loop p seed first count out1 j1
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::tree::leaves]:
+    Source: 'crates/xmss/src/tree.rs', lines 38:0-46:1
+    Visibility: public -/
+@[reducible]
+def tree.leaves
+  (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (first : Std.U32)
+  (count : Std.U32) :
+  Result (alloc.vec.Vec (Array Std.U8 20#usize))
+  := do
+  tree.leaves_loop p seed first count (alloc.vec.Vec.new (Array Std.U8
+    20#usize)) 0#u32
+
+/-- [libxmss::tree::subtree_root]: loop 0:
+    Source: 'crates/xmss/src/tree.rs', lines 65:4-68:5
+    Visibility: public -/
+@[rust_loop]
+def tree.subtree_root_loop
+  (p : Array Std.U8 20#usize) (height : Std.U32) (first : Std.U32)
+  (level : alloc.vec.Vec (Array Std.U8 20#usize)) (z : Std.U32) :
+  Result (alloc.vec.Vec (Array Std.U8 20#usize))
+  := do
+  if z < height
+  then
+    let z1 ← z + 1#u32
+    let i ← first >>> z1
+    let s := alloc.vec.Vec.deref level
+    let level1 ← tree.level_above p z1 i s
+    tree.subtree_root_loop p height first level1 z1
+  else ok level
+partial_fixpoint
+
+/-- [libxmss::tree::subtree_root]:
+    Source: 'crates/xmss/src/tree.rs', lines 61:0-70:1
+    Visibility: public -/
+def tree.subtree_root
+  (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (height : Std.U32)
+  (j : Std.U32) :
+  Result (Array Std.U8 20#usize)
+  := do
+  let first ← j <<< height
+  let i ← 1#u32 <<< height
+  let level ← tree.leaves p seed first i
+  let level1 ← tree.subtree_root_loop p height first level 0#u32
+  alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+    20#usize)) level1 0#usize
+
+/-- [libxmss::tree::HEIGHT]
+    Source: 'crates/xmss/src/tree.rs', lines 9:0-9:27
+    Visibility: public -/
+@[global_simps, irreducible] def tree.HEIGHT : Std.U32 := 32#u32
+
+/-- [libxmss::scheme::upper_levels]: loop 0:
+    Source: 'crates/xmss/src/scheme.rs', lines 67:4-70:5 -/
+@[rust_loop]
+def scheme.upper_levels_loop0
+  (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (b : Std.U32)
+  (c : Std.U32) (level : alloc.vec.Vec (Array Std.U8 20#usize)) (j : Std.U32) :
+  Result (alloc.vec.Vec (Array Std.U8 20#usize))
+  := do
+  let i ← b - c
+  let i1 ← 1#u32 <<< i
+  if j < i1
+  then
+    let a ← tree.subtree_root p seed c j
+    let level1 ← alloc.vec.Vec.push level a
+    let j1 ← j + 1#u32
+    scheme.upper_levels_loop0 p seed b c level1 j1
+  else ok level
+partial_fixpoint
+
+/-- [libxmss::scheme::upper_levels]: loop 1:
+    Source: 'crates/xmss/src/scheme.rs', lines 73:4-78:5 -/
+@[rust_loop]
+def scheme.upper_levels_loop1
+  (p : Array Std.U8 20#usize) (b : Std.U32)
+  (level : alloc.vec.Vec (Array Std.U8 20#usize))
+  (upper : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize))) (z : Std.U32)
+  :
+  Result ((alloc.vec.Vec (Array Std.U8 20#usize)) × (alloc.vec.Vec
+    (alloc.vec.Vec (Array Std.U8 20#usize))) × Std.U32)
+  := do
+  if z < b
+  then
+    let z1 ← z + 1#u32
+    let s := alloc.vec.Vec.deref level
+    let above ← tree.level_above p z1 0#u32 s
+    let upper1 ← alloc.vec.Vec.push upper level
+    scheme.upper_levels_loop1 p b above upper1 z1
+  else ok (level, upper, z)
+partial_fixpoint
+
+/-- [libxmss::scheme::upper_levels]: loop 2:
+    Source: 'crates/xmss/src/scheme.rs', lines 79:4-86:5 -/
+@[rust_loop]
+def scheme.upper_levels_loop2
+  (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize)
+  (level : alloc.vec.Vec (Array Std.U8 20#usize))
+  (upper : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize))) (z : Std.U32)
+  :
+  Result ((alloc.vec.Vec (Array Std.U8 20#usize)) × (alloc.vec.Vec
+    (alloc.vec.Vec (Array Std.U8 20#usize))))
+  := do
+  if z < tree.HEIGHT
+  then
+    let s ← tree.surrogate p seed z
+    let z1 ← z + 1#u32
+    let a ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        20#usize)) level 0#usize
+    let up ← tree.node p z1 0#u32 a s
+    let level1 ← alloc.vec.Vec.push level s
+    let upper1 ← alloc.vec.Vec.push upper level1
+    let level2 ← scheme.single up
+    scheme.upper_levels_loop2 p seed level2 upper1 z1
+  else ok (level, upper)
+partial_fixpoint
+
+/-- [libxmss::scheme::upper_levels]:
+    Source: 'crates/xmss/src/scheme.rs', lines 63:0-89:1 -/
+def scheme.upper_levels
+  (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (b : Std.U32) :
+  Result (alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize)))
+  := do
+  let c ← scheme.cached b
+  let level ←
+    scheme.upper_levels_loop0 p seed b c (alloc.vec.Vec.new (Array Std.U8
+      20#usize)) 0#u32
+  let (level1, upper, z) ←
+    scheme.upper_levels_loop1 p b level (alloc.vec.Vec.new (alloc.vec.Vec
+      (Array Std.U8 20#usize))) c
+  let (level2, upper1) ← scheme.upper_levels_loop2 p seed level1 upper z
+  alloc.vec.Vec.push upper1 level2
+
+/-- [libxmss::scheme::keygen]:
+    Source: 'crates/xmss/src/scheme.rs', lines 95:0-114:1
+    Visibility: public -/
+def scheme.keygen
+  (seed : Array Std.U8 32#usize) (b : Std.U32) :
+  Result (Option ((Array Std.U8 40#usize) × scheme.SecretKey))
+  := do
+  if b > tree.HEIGHT
+  then ok none
+  else
+    let (p, prf) ← scheme.key_values seed b
+    let upper ← scheme.upper_levels p seed b
+    let i ← scheme.cached b
+    let i1 ← tree.HEIGHT - i
+    let i2 ← lift (UScalar.cast .Usize i1)
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        (Array Std.U8 20#usize))) upper i2
+    let root ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        20#usize)) v 0#usize
+    let «public» := Array.repeat 40#usize 0#u8
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) «public»
+        { «end» := hash.N }
+    let s1 ← lift (Array.to_slice p)
+    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+    let public1 := index_mut_back s2
+    let (s3, index_mut_back1) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) public1
+        { start := hash.N }
+    let s4 ← lift (Array.to_slice root)
+    let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
+    let public2 := index_mut_back1 s5
+    ok (some (public2, { seed, p, prf, root, b, upper }))
+
+/-- [libxmss::scheme::path]: loop 0:
+    Source: 'crates/xmss/src/scheme.rs', lines 123:4-129:5 -/
+@[rust_loop]
+def scheme.path_loop0
+  (a : Array Std.U8 20#usize) (e : Std.U32) (c : Std.U32) (first : Std.U32)
+  (out : Array Std.U8 640#usize)
+  (level : alloc.vec.Vec (Array Std.U8 20#usize)) (z : Std.U32) :
+  Result ((Array Std.U8 640#usize) × Std.U32)
+  := do
+  if z < c
+  then
+    let i ← e >>> z
+    let i1 ← lift (i ^^^ 1#u32)
+    let i2 ← first >>> z
+    let i3 ← i1 - i2
+    let i4 ← lift (UScalar.cast .Usize i3)
+    let sibling ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        20#usize)) level i4
+    let i5 ← lift (UScalar.cast .Usize z)
+    let «at» ← i5 * hash.N
+    let i6 ← «at» + hash.N
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) out
+        { start := «at», «end» := i6 }
+    let s1 ← lift (Array.to_slice sibling)
+    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+    let z1 ← z + 1#u32
+    let i7 ← first >>> z1
+    let s3 := alloc.vec.Vec.deref level
+    let level1 ← tree.level_above a z1 i7 s3
+    let out1 := index_mut_back s2
+    scheme.path_loop0 a e c first out1 level1 z1
+  else ok (out, z)
+partial_fixpoint
+
+/-- [libxmss::scheme::path]: loop 1:
+    Source: 'crates/xmss/src/scheme.rs', lines 130:4-135:5 -/
+@[rust_loop]
+def scheme.path_loop1
+  (v : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize))) (e : Std.U32)
+  (c : Std.U32) (out : Array Std.U8 640#usize) (z : Std.U32) :
+  Result (Array Std.U8 640#usize)
+  := do
+  if z < tree.HEIGHT
+  then
+    let i ← z - c
+    let i1 ← lift (UScalar.cast .Usize i)
+    let v1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        (Array Std.U8 20#usize))) v i1
+    let i2 ← e >>> z
+    let i3 ← lift (i2 ^^^ 1#u32)
+    let i4 ← lift (UScalar.cast .Usize i3)
+    let sibling ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        20#usize)) v1 i4
+    let i5 ← lift (UScalar.cast .Usize z)
+    let «at» ← i5 * hash.N
+    let i6 ← «at» + hash.N
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) out
+        { start := «at», «end» := i6 }
+    let s1 ← lift (Array.to_slice sibling)
+    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+    let z1 ← z + 1#u32
+    let out1 := index_mut_back s2
+    scheme.path_loop1 v e c out1 z1
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::scheme::path]:
+    Source: 'crates/xmss/src/scheme.rs', lines 117:0-137:1 -/
+def scheme.path
+  (key : scheme.SecretKey) (e : Std.U32) :
+  Result (Array Std.U8 640#usize)
+  := do
+  let c ← scheme.cached key.b
+  let i ← e >>> c
+  let first ← i <<< c
+  let out := Array.repeat 640#usize 0#u8
+  let i1 ← 1#u32 <<< c
+  let level ← tree.leaves key.p key.seed first i1
+  let (out1, z) ← scheme.path_loop0 key.p e c first out level 0#u32
+  scheme.path_loop1 key.upper e c out1 z
+
+/-- [libxmss::wots::increment]: loop 0:
+    Source: 'crates/xmss/src/wots.rs', lines 118:4-127:1
+    Visibility: public -/
+@[rust_loop]
+def wots.increment_loop
+  (r : Array Std.U8 20#usize) (i : Std.Usize) :
+  Result (Array Std.U8 20#usize)
+  := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let i2 ← Array.index_usize r i1
+    if i2 < 255#u8
+    then let i3 ← i2 + 1#u8
+         Array.update r i1 i3
+    else let a ← Array.update r i1 0#u8
+         wots.increment_loop a i1
+  else ok r
+partial_fixpoint
+
+/-- [libxmss::wots::increment]:
+    Source: 'crates/xmss/src/wots.rs', lines 115:0-127:1
+    Visibility: public -/
+@[reducible]
+def wots.increment
+  (r : Array Std.U8 20#usize) : Result (Array Std.U8 20#usize) := do
+  wots.increment_loop r hash.N
+
+/-- [libxmss::wots::TARGET_SUM]
+    Source: 'crates/xmss/src/wots.rs', lines 13:0-13:32
+    Visibility: public -/
+@[global_simps, irreducible] def wots.TARGET_SUM : Std.U32 := 160#u32
+
+/-- [libxmss::wots::is_codeword]: loop 0:
+    Source: 'crates/xmss/src/wots.rs', lines 55:4-58:5
+    Visibility: public -/
+@[rust_loop]
+def wots.is_codeword_loop
+  (x : Array Std.U8 80#usize) (sum : Std.U32) (i : Std.Usize) :
+  Result Std.U32
+  := do
+  if i < wots.V
+  then
+    let i1 ← Array.index_usize x i
+    let i2 ← lift (UScalar.cast .U32 i1)
+    let sum1 ← sum + i2
+    let i3 ← i + 1#usize
+    wots.is_codeword_loop x sum1 i3
+  else ok sum
+partial_fixpoint
+
+/-- [libxmss::wots::is_codeword]:
+    Source: 'crates/xmss/src/wots.rs', lines 52:0-60:1
+    Visibility: public -/
+def wots.is_codeword (x : Array Std.U8 80#usize) : Result Bool := do
+  let sum ← wots.is_codeword_loop x 0#u32 0#usize
+  ok (sum = wots.TARGET_SUM)
+
+/-- [libxmss::wots::digits]: loop 0:
+    Source: 'crates/xmss/src/wots.rs', lines 44:4-47:5
+    Visibility: public -/
+@[rust_loop]
+def wots.digits_loop
+  (d : Array Std.U8 20#usize) (x : Array Std.U8 80#usize) (i : Std.Usize) :
+  Result (Array Std.U8 80#usize)
+  := do
+  if i < wots.V
+  then
+    let i1 ← i / 4#usize
+    let i2 ← Array.index_usize d i1
+    let i3 ← i % 4#usize
+    let i4 ← lift (UScalar.cast .U32 i3)
+    let i5 ← 2#u32 * i4
+    let i6 ← 6#u32 - i5
+    let i7 ← i2 >>> i6
+    let i8 ← lift (i7 &&& 3#u8)
+    let a ← Array.update x i i8
+    let i9 ← i + 1#usize
+    wots.digits_loop d a i9
+  else ok x
+partial_fixpoint
+
+/-- [libxmss::wots::digits]:
+    Source: 'crates/xmss/src/wots.rs', lines 33:0-49:1
+    Visibility: public -/
+def wots.digits
+  (p : Array Std.U8 20#usize) (root : Array Std.U8 20#usize) (e : Std.U32)
+  (m : Array Std.U8 40#usize) (r : Array Std.U8 20#usize) :
+  Result (Array Std.U8 80#usize)
+  := do
+  let s ← sponge.Sponge.new
+  let s1 ← lift (Array.to_slice r)
+  let s2 ← sponge.Sponge.absorb s s1
+  let s3 ← lift (Array.to_slice p)
+  let s4 ← sponge.Sponge.absorb s2 s3
+  let s5 ← lift (Array.to_slice root)
+  let s6 ← sponge.Sponge.absorb s4 s5
+  let s7 ← lift (Array.to_slice hash.FRAME)
+  let s8 ← sponge.Sponge.absorb s6 s7
+  let s9 ← lift (Array.to_slice m)
+  let s10 ← sponge.Sponge.absorb s8 s9
+  let a ← lift (core.num.U32.to_be_bytes e)
+  let s11 ← lift (Array.to_slice a)
+  let s12 ← sponge.Sponge.absorb s10 s11
+  let d ← sponge.Sponge.keccak256 20#usize s12
+  let x := Array.repeat 80#usize 0#u8
+  wots.digits_loop d x 0#usize
+
+/-- [libxmss::wots::ATTEMPTS]
+    Source: 'crates/xmss/src/wots.rs', lines 17:0-17:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def wots.ATTEMPTS : Result Std.U64 := 1#u64 <<< 32#i32
+
+/-- [libxmss::wots::randomizer]: loop 0:
+    Source: 'crates/xmss/src/wots.rs', lines 139:4-148:1
+    Visibility: public -/
+@[rust_loop]
+def wots.randomizer_loop
+  (p : Array Std.U8 20#usize) (root : Array Std.U8 20#usize) (e : Std.U32)
+  (m : Array Std.U8 40#usize) (r : Array Std.U8 20#usize) (c : Std.U64) :
+  Result (Option ((Array Std.U8 20#usize) × (Array Std.U8 80#usize)))
+  := do
+  let i ← wots.ATTEMPTS
+  if c < i
+  then
+    let x ← wots.digits p root e m r
+    let b ← wots.is_codeword x
+    if b
+    then ok (some (r, x))
+    else
+      let r1 ← wots.increment r
+      let c1 ← c + 1#u64
+      wots.randomizer_loop p root e m r1 c1
+  else ok none
+partial_fixpoint
+
+/-- [libxmss::wots::randomizer]:
+    Source: 'crates/xmss/src/wots.rs', lines 130:0-148:1
+    Visibility: public -/
+@[reducible]
+def wots.randomizer
+  (p : Array Std.U8 20#usize) (root : Array Std.U8 20#usize) (e : Std.U32)
+  (m : Array Std.U8 40#usize) (first : Array Std.U8 20#usize) :
+  Result (Option ((Array Std.U8 20#usize) × (Array Std.U8 80#usize)))
+  := do
+  wots.randomizer_loop p root e m first 0#u64
+
+/-- [libxmss::wots::open]: loop 0:
+    Source: 'crates/xmss/src/wots.rs', lines 106:4-110:5
+    Visibility: public -/
+@[rust_loop]
+def wots.open_loop
+  (p : Array Std.U8 20#usize) (e : Std.U32) (x : Array Std.U8 80#usize)
+  (values : Array Std.U8 1600#usize) (i : Std.Usize) :
+  Result (Array Std.U8 1600#usize)
+  := do
+  if i < wots.V
+  then
+    let s ← lift (Array.to_slice values)
+    let i1 ← i * hash.N
+    let a ← hash.hash_at s i1
+    let i2 ← Array.index_usize x i
+    let value ← wots.chain p e i a 0#u8 i2
+    let i3 ← i1 + hash.N
+    let (s1, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) values
+        { start := i1, «end» := i3 }
+    let s2 ← lift (Array.to_slice value)
+    let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s2
+    let i4 ← i + 1#usize
+    let values1 := index_mut_back s3
+    wots.open_loop p e x values1 i4
+  else ok values
+partial_fixpoint
+
+/-- [libxmss::wots::open]:
+    Source: 'crates/xmss/src/wots.rs', lines 103:0-112:1
+    Visibility: public -/
+def wots.open
+  (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (e : Std.U32)
+  (x : Array Std.U8 80#usize) :
+  Result (Array Std.U8 1600#usize)
+  := do
+  let values ← wots.wots_secrets p seed e
+  wots.open_loop p e x values 0#usize
+
+/-- [libxmss::scheme::sign]:
+    Source: 'crates/xmss/src/scheme.rs', lines 143:0-166:1
+    Visibility: public -/
+def scheme.sign
+  (key : scheme.SecretKey) (e : Std.U32) (m : Array Std.U8 40#usize) :
+  Result (Option (Array Std.U8 2264#usize))
+  := do
+  let i ← lift (UScalar.cast .U64 e)
+  let i1 ← 1#u64 <<< key.b
+  if i >= i1
+  then ok none
+  else
+    let s ← sponge.Sponge.new
+    let s1 ← lift (Array.to_slice key.prf)
+    let s2 ← sponge.Sponge.absorb s s1
+    let s3 ← lift (Array.to_slice key.p)
+    let s4 ← sponge.Sponge.absorb s2 s3
+    let s5 ← lift (Array.to_slice hash.FRAME)
+    let s6 ← sponge.Sponge.absorb s4 s5
+    let s7 ← lift (Array.to_slice m)
+    let s8 ← sponge.Sponge.absorb s6 s7
+    let a ← lift (core.num.U32.to_be_bytes e)
+    let s9 ← lift (Array.to_slice a)
+    let s10 ← sponge.Sponge.absorb s8 s9
+    let first ← sponge.Sponge.keccak256 20#usize s10
+    let o ← wots.randomizer key.p key.root e m first
+    match o with
+    | none => ok none
+    | some found =>
+      let (r, x) := found
+      let out := Array.repeat 2264#usize 0#u8
+      let (s11, index_mut_back) ←
+        core.array.Array.index_mut (core.ops.index.IndexMutSlice
+          (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
+          { «end» := 4#usize }
+      let a1 ← lift (core.num.U32.to_be_bytes e)
+      let s12 ← lift (Array.to_slice a1)
+      let s13 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s11 s12
+      let out1 := index_mut_back s13
+      let i2 ← 4#usize + hash.N
+      let (s14, index_mut_back1) ←
+        core.array.Array.index_mut (core.ops.index.IndexMutSlice
+          (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) out1
+          { start := 4#usize, «end» := i2 }
+      let s15 ← lift (Array.to_slice r)
+      let s16 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s14 s15
+      let out2 := index_mut_back1 s16
+      let i3 ← wots.VALUES_LEN
+      let i4 ← i2 + i3
+      let (s17, index_mut_back2) ←
+        core.array.Array.index_mut (core.ops.index.IndexMutSlice
+          (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) out2
+          { start := i2, «end» := i4 }
+      let a2 ← wots.open key.p key.seed e x
+      let s18 ← lift (Array.to_slice a2)
+      let s19 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s17 s18
+      let out3 := index_mut_back2 s19
+      let i5 ← i2 + i3
+      let (s20, index_mut_back3) ←
+        core.array.Array.index_mut (core.ops.index.IndexMutSlice
+          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) out3
+          { start := i5 }
+      let a3 ← scheme.path key e
+      let s21 ← lift (Array.to_slice a3)
+      let s22 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s20 s21
+      let out4 := index_mut_back3 s22
+      ok (some out4)
+
+/-- [libxmss::wots::leaf_from_values]: loop 0:
+    Source: 'crates/xmss/src/wots.rs', lines 94:4-98:5
+    Visibility: public -/
+@[rust_loop]
+def wots.leaf_from_values_loop
+  (p : Array Std.U8 20#usize) (e : Std.U32) (values : Array Std.U8 1600#usize)
+  (x : Array Std.U8 80#usize) (ends : Array Std.U8 1600#usize) (i : Std.Usize)
+  :
+  Result (Array Std.U8 1600#usize)
+  := do
+  if i < wots.V
+  then
+    let s ← lift (Array.to_slice values)
+    let i1 ← i * hash.N
+    let a ← hash.hash_at s i1
+    let i2 ← Array.index_usize x i
+    let i3 ← wots.W - 1#u8
+    let «end» ← wots.chain p e i a i2 i3
+    let i4 ← i1 + hash.N
+    let (s1, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) ends
+        { start := i1, «end» := i4 }
+    let s2 ← lift (Array.to_slice «end»)
+    let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s2
+    let i5 ← i + 1#usize
+    let ends1 := index_mut_back s3
+    wots.leaf_from_values_loop p e values x ends1 i5
+  else ok ends
+partial_fixpoint
+
+/-- [libxmss::wots::leaf_from_values]:
+    Source: 'crates/xmss/src/wots.rs', lines 80:0-100:1
+    Visibility: public -/
+def wots.leaf_from_values
+  (p : Array Std.U8 20#usize) (root : Array Std.U8 20#usize) (e : Std.U32)
+  (m : Array Std.U8 40#usize) (r : Array Std.U8 20#usize)
+  (values : Array Std.U8 1600#usize) :
+  Result (Option (Array Std.U8 20#usize))
+  := do
+  let x ← wots.digits p root e m r
+  let b ← wots.is_codeword x
+  if b
+  then
+    let ends := Array.repeat 1600#usize 0#u8
+    let ends1 ← wots.leaf_from_values_loop p e values x ends 0#usize
+    let a ← hash.address hash.WOTS_PK e 0#u32 0#u32
+    let s ← lift (Array.to_slice ends1)
+    let a1 ← hash.th p a s
+    ok (some a1)
+  else ok none
+
+/-- [libxmss::tree::climb]: loop 0:
+    Source: 'crates/xmss/src/tree.rs', lines 23:4-33:5
+    Visibility: public -/
+@[rust_loop]
+def tree.climb_loop
+  (p : Array Std.U8 20#usize) (path : Array Std.U8 640#usize)
+  (value : Array Std.U8 20#usize) (index : Std.U32) (z : Std.U32) :
+  Result (Array Std.U8 20#usize)
+  := do
+  if z < tree.HEIGHT
+  then
+    let s ← lift (Array.to_slice path)
+    let i ← lift (UScalar.cast .Usize z)
+    let i1 ← i * hash.N
+    let sibling ← hash.hash_at s i1
+    let parent ← index / 2#u32
+    let i2 ← lift (index &&& 1#u32)
+    let value1 ←
+      if i2 = 0#u32
+      then do
+           let i3 ← z + 1#u32
+           tree.node p i3 parent value sibling
+      else do
+           let i3 ← z + 1#u32
+           tree.node p i3 parent sibling value
+    let z1 ← z + 1#u32
+    tree.climb_loop p path value1 parent z1
+  else ok value
+partial_fixpoint
+
+/-- [libxmss::tree::climb]:
+    Source: 'crates/xmss/src/tree.rs', lines 19:0-35:1
+    Visibility: public -/
+@[reducible]
+def tree.climb
+  (p : Array Std.U8 20#usize) (leaf : Array Std.U8 20#usize) (e : Std.U32)
+  (path : Array Std.U8 640#usize) :
+  Result (Array Std.U8 20#usize)
+  := do
+  tree.climb_loop p path leaf e 0#u32
+
+/-- [libxmss::scheme::verify]:
+    Source: 'crates/xmss/src/scheme.rs', lines 170:0-191:1
+    Visibility: public -/
+def scheme.verify
+  («public» : Slice Std.U8) (m : Slice Std.U8) (signature : Slice Std.U8) :
+  Result Bool
+  := do
+  let i := Slice.len «public»
+  let i1 ← scheme.PUBLIC_KEY_LEN
+  if i != i1
+  then ok false
+  else
+    let i2 := Slice.len m
+    if i2 != hash.MESSAGE_LEN
+    then ok false
+    else
+      let i3 := Slice.len signature
+      let i4 ← scheme.SIGNATURE_LEN
+      if i3 != i4
+      then ok false
+      else
+        let p ← hash.hash_at «public» 0#usize
+        let root ← hash.hash_at «public» hash.N
+        let message := Array.repeat 40#usize 0#u8
+        let (s, to_slice_mut_back) ← lift (Array.to_slice_mut message)
+        let s1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s m
+        let index := Array.repeat 4#usize 0#u8
+        let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut index)
+        let s3 ←
+          core.slice.index.Slice.index
+            (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8) signature
+            { «end» := 4#usize }
+        let s4 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s2 s3
+        let index1 := to_slice_mut_back1 s4
+        let e ← lift (core.num.U32.from_be_bytes index1)
+        let r ← hash.hash_at signature 4#usize
+        let values := Array.repeat 1600#usize 0#u8
+        let (s5, to_slice_mut_back2) ← lift (Array.to_slice_mut values)
+        let i5 ← 4#usize + hash.N
+        let i6 ← wots.VALUES_LEN
+        let i7 ← i5 + i6
+        let s6 ←
+          core.slice.index.Slice.index
+            (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) signature
+            { start := i5, «end» := i7 }
+        let s7 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s5 s6
+        let path := Array.repeat 640#usize 0#u8
+        let (s8, to_slice_mut_back3) ← lift (Array.to_slice_mut path)
+        let i8 ← i5 + i6
+        let s9 ←
+          core.slice.index.Slice.index
+            (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) signature
+            { start := i8 }
+        let s10 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s8 s9
+        let message1 := to_slice_mut_back s1
+        let values1 := to_slice_mut_back2 s7
+        let o ← wots.leaf_from_values p root e message1 r values1
+        match o with
+        | none => ok false
+        | some leaf =>
+          let path1 := to_slice_mut_back3 s10
+          let a ← tree.climb p leaf e path1
+          core.array.equality.PartialEqArray.eq core.cmp.PartialEqU8 a root
 
 end libxmss

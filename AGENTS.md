@@ -7,7 +7,7 @@
 4. Do the task and nothing else. Other problems become new rows or issues.
 5. In the same commit: the proof, the row in [docs/guarantees.md](docs/guarantees.md), a line in
    [CHANGELOG.md](CHANGELOG.md), and the task's row removed from the roadmap.
-6. Run `cargo fmt`, `cargo clippy`, `cargo test`, and for proven code `make -C verification
+6. Run `cargo fmt`, `cargo clippy`, `cargo test --release`, and for proven code `make -C verification
    extract check-model proofs`. CI is off, so nothing else will. Commit to `main`, and report what was checked and what
    was not.
 

@@ -28,5 +28,6 @@ leaf is never safe, and no theorem here prevents it: see X-050.
 
 - **Trusted:** Lean's kernel, Charon, Aeneas and its models of the standard library, rustc, our
   models of SIMD instructions (tested against CPUs), and the specification.
+- **Memory:** Aeneas's model of `Vec` never runs out of memory. The real one aborts.
 - **Threads:** Aeneas does not model them. The merge is proven, the thread code is not.
 - **Side channels:** constant time and wiping secrets are tested, not proven.

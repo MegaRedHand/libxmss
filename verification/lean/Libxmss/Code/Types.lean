@@ -20,4 +20,22 @@ set_option maxRecDepth 2048
 
 namespace libxmss
 
+/-- [libxmss::sponge::Sponge]
+    Source: 'crates/xmss/src/sponge.rs', lines 10:0-13:1
+    Visibility: public -/
+structure sponge.Sponge where
+  state : Array Std.U64 25#usize
+  «at» : Std.Usize
+
+/-- [libxmss::scheme::SecretKey]
+    Source: 'crates/xmss/src/scheme.rs', lines 21:0-29:1
+    Visibility: public -/
+structure scheme.SecretKey where
+  seed : Array Std.U8 32#usize
+  p : Array Std.U8 20#usize
+  prf : Array Std.U8 32#usize
+  root : Array Std.U8 20#usize
+  b : Std.U32
+  upper : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize))
+
 end libxmss

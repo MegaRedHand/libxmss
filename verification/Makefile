@@ -15,6 +15,8 @@ LLBC := $(CURDIR)/libxmss.llbc
 
 extract:
 	cd ../crates/xmss && $(CHARON) cargo --preset=aeneas --start-from crate::keccak::keccak_f \
+	  --start-from crate::scheme::keygen --start-from crate::scheme::sign \
+	  --start-from crate::scheme::verify \
 	  --dest-file=$(LLBC)
 	$(AENEAS) $(AENEAS_FLAGS) $(LLBC) -subdir /Libxmss/Code -namespace libxmss
 

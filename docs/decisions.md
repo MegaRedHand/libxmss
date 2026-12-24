@@ -9,6 +9,7 @@ Newest first. An answer counts when the owner gave it; its date is here.
   through Charon and Aeneas, as in libssz.
 - **Deterministic signing** is one of the proven guarantees (G4).
 - **Process:** a single roadmap, following Concrete, Stabileo and Spawned.
+- **Soundness checks:** at least those of libssz (X-060 to X-066).
 - **Private for now:** visible to the organization only. Work is committed directly to `main`. The CI
   workflow is written but off until the repository is public.
 - **Licence:** MIT or Apache-2.0, as ethlambda.

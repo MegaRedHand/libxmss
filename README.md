@@ -4,9 +4,9 @@
 possible and proven in Lean to return exactly what the specification returns.
 
 > [!WARNING]
-> Early development. Only the Keccak permutation exists, and it is proven equal to the
-> specification's. There are no signatures yet. The leanXMSS scheme itself is still being audited.
-> Do not use this.
+> Early development. Keys and signatures work and match the specification's vectors, but so far only
+> the Keccak permutation is proven, and nothing is optimized. The leanXMSS scheme itself is still
+> being audited. Do not use this.
 
 leanXMSS is the hash-based, post-quantum signature scheme planned for Ethereum's consensus layer.
 Its keys are **stateful**: each of a key's leaves may sign only one message, ever.

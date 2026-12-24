@@ -1,0 +1,12 @@
+[package]
+name = "cross-check"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Outside the workspace: leanVM is only a reference to compare with.
+[workspace]
+
+[dependencies]
+lean_xmss = { git = "https://github.com/leanEthereum/leanVM.git", rev = "521e2b25005600713d485a0fa9e89d8db240baec" }
+libxmss = { path = "../../crates/xmss" }
