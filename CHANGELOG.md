@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- X-012, X-031, X-032: libxmss and leanVM on x86-64, one thread, both built for `x86-64-v3` and choosing
+  their instructions at run time (`RAYON_NUM_THREADS=1 taskset -c N bench`). With AVX-512: a Ryzen 7 9700X,
+  idle, the middle of five runs. With AVX2: a Ryzen 5 3600, the other cores 94% to 95% idle, the middle of
+  seven. On that one leanVM's key generation took 49.4 to 49.9 us in earlier runs.
+
+  | | libxmss, AVX-512 | leanVM | libxmss, AVX2 | leanVM |
+  |---|---|---|---|---|
+  | Key generation, a leaf | 4.71 us | 12.2 us | 35.1 us | 54.9 us |
+  | Signing, average of 64 | 1.51 ms | 16.2 ms | 10.1 ms | 70.2 ms |
+  | Verification | 9.46 us | 14.1 us | 29.1 us | 33.0 us |
+  | Verification, in batches of 64 | 2.59 us | 14.1 us | 17.9 us | 33.0 us |
+
+  With 16 threads, the 9700X takes 0.66 us for a leaf and 0.31 ms to sign.
+- X-063: on the 9700X, the models of all 22 x86-64 instructions agree with the CPU on 73,216 runs, the tests
+  pass, and leanVM agrees on 20 keys and signatures and 4,000 verdicts.
 - X-030: key generation advances two chains in turn, so that no hash waits for the one before it: 20.4 to
   16.0 us a leaf on an M3 Pro. Before, leanVM took 19.8 us in the same run. With AVX2 it is 1% to 2% slower.
 - X-012, X-030: libxmss and leanVM on an M3 Pro, the middle of three runs with the CPU 93% to 95% idle
@@ -14,12 +29,9 @@
   | Verification | 12.0 us | | 14.1 us |
   | Verification, in batches of 64 | 8.2 us | | 14.1 us |
 - X-032: with AVX2, a signature on its own is verified with one-lane code where the hashes depend on each
-  other: 37.1 to 29.3 us. Before it was slower than leanVM. On a Ryzen 5 3600, one thread, against leanVM:
-  key generation 34.9 and 49.8 us a leaf (after X-030's change), signing 10.1 and 64.3 ms, verification 29.3 and 33.0 us, and
-  17.7 us a signature in batches of 64. Provisional: other programs ran on the other cores
-  (`RAYON_NUM_THREADS=1 taskset -c 11 bench`, both built for `x86-64-v3`).
+  other: 37.1 to 29.3 us on a Ryzen 5 3600. Before, it was slower than leanVM.
 - X-063: the models of the AVX2 kernel's instructions agree with that CPU on 41,472 runs, and the tests pass
-  on it. The AVX-512 ones have only run under Miri.
+  on it.
 - X-066: an hour of fuzzing for each target, on Arm, finds nothing: 384,050 runs of `verify` and `verify_batch`
   on every engine against the scalar one, and 16,054 sequences of calls to a signer.
 - X-064: Miri finds no undefined behaviour in the scalar, AVX2 and AVX-512 engines; it cannot run the Arm

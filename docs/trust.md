@@ -13,7 +13,7 @@ between the two, and what is done about each part. What the theorems say is in
 | Charon and Aeneas | The model would not be the Rust | Pinned. `make difftest` runs both on the same inputs |
 | Aeneas's models of the standard library | As above | As above. We use slices, arrays, `Vec`, `Box` and integer operations |
 | rustc and LLVM | The binary would not be the Rust | The tests run on the release build |
-| Our models of vector instructions | A kernel could be wrong on a real CPU | `make instructions` compares each with the CPU; `make kraken-crosscheck` proves most of the x86-64 ones equal to Kraken's; the engines are compared with the scalar one. The Arm and AVX2 ones ran on such CPUs, the AVX-512 ones only in an emulator |
+| Our models of vector instructions | A kernel could be wrong on a real CPU | `make instructions` compares each with the CPU; `make kraken-crosscheck` proves most of the x86-64 ones equal to Kraken's; the engines are compared with the scalar one. All of them ran on such CPUs |
 
 ## Written by hand
 

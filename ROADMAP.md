@@ -13,13 +13,12 @@ path is proven in Lean to return exactly what the
 
 ## Now, next
 
-- **Done:** phases 1, 2 and 3 (2026-12-24, [results](#phase-gates)).
-- **Now:** closing phases 4 and 5: the proofs are done; what is left needs an idle machine or an x86-64 CPU.
-- **Next:** phase 6.
+- **Done:** phases 1 to 5 ([results](#phase-gates)).
+- **Now:** phase 6. What is left needs this repository to be public.
 - **X-068:** done on a local branch of `orb-devnet-1`: same keys, signatures and key files as leanVM, and
   its tests pass. It cannot be pushed while this repository is private. `pq-devnet-5` first needs leanVM
   0.26. A signer keeps 48 KiB for each key, which may be too much for thousands of validators.
-- **Waiting for the owner:** a CPU with AVX-512, for the rest of X-063 and for X-031; and going public.
+- **Waiting for the owner:** going public.
 
 ## Priorities
 
@@ -84,6 +83,14 @@ In this order. A lower one waits when it conflicts with a higher one.
   the 93 in the Rust, 52 in the models, and 22 in the instructions (10 against an Arm CPU, 12 against
   Kraken). Six of the 93 are in the x86-64 kernels and were tried without such a CPU: AVX2 under Rosetta,
   AVX-512 under Miri. The next phase is still the right one.
+- **Phase 4, 2026-12-28: passed.** Each kernel is proven equal to the scalar one. The models of its
+  instructions agree with an Apple M3 Pro, a Ryzen 5 3600 (AVX2) and a Ryzen 7 9700X (AVX-512), where the
+  tests also pass. Miri finds no undefined behaviour, but cannot run the Arm kernel. On one thread, each
+  is faster than leanVM on the same machine at key generation, signing and verification
+  ([numbers](CHANGELOG.md)). Only the 9700X was idle: the others were 93% to 97% idle.
+- **Phase 5, 2026-12-28: passed.** G1 to G5 are proven for the default build, except that threads are
+  assumed to return what one does, and tested. Each operation is measured against leanVM. The next phase
+  is still the right one.
 
 ## Tasks
 
@@ -91,10 +98,6 @@ IDs are never reused. A finished task moves to the changelog.
 
 | ID | Task | Done when | Needs |
 |---|---|---|---|
-| X-012 | Clean baseline of leanVM on an idle machine | Numbers for each operation on x86-64 (`tools/cross-check`, `bench`). Arm is done | |
-| X-031 | AVX-512 kernel | Phase 4 exit criteria | X-012 |
-| X-032 | AVX2 kernel | Phase 4 exit criteria | X-012 |
-| X-063 | Instruction models against CPUs | Each model equals the real instruction on edge and random inputs; the x86 ones also proven equal to Kraken's semantics where Kraken has them; `planted_bugs.py` plants bugs in the models | |
 | X-068 | ethlambda's PQ branches run libxmss | Their tests pass, on a branch that anyone can build | X-051 |
 | X-051 | Switch CI on when the repository goes public | All jobs pass on `main`; `main` is protected | |
 
