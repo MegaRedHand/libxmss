@@ -40,40 +40,80 @@ as in [libssz](https://github.com/lambdaclass/libssz), and compared with the spe
 
 ## Speed
 
-Against [leanVM](https://github.com/leanEthereum/leanVM) (`521e2b2`), which gives the same keys and
-signatures. One thread, libxmss first:
+Against the two other libraries that give the same keys and signatures,
+[leanVM](https://github.com/leanEthereum/leanVM) (`521e2b2`) and
+[eth-xmss-vrf](https://github.com/ethereum/eth-xmss-vrf) (`26b64d1`). One thread; in brackets, how many
+times as long as libxmss each takes.
 
-| | Ryzen 7 9700X, AVX-512 | Apple M3 Pro | Ryzen 5 3600, AVX2 |
+**Ryzen 7 9700X, AVX-512**
+
+| | libxmss | leanVM | eth-xmss-vrf |
 |---|---|---|---|
-| Key generation, a leaf | **4.7 µs**, 12.2 µs (2.6x) | **16.0 µs**, 19.6 µs (1.2x) | **35.0 µs**, 49.6 µs (1.4x) |
-| Signing, average of 64 | **1.5 ms**, 16.2 ms (11x) | **5.2 ms**, 26.0 ms (5x) | **10.1 ms**, 64.6 ms (6.4x) |
-| Verification | **9.5 µs**, 14.1 µs (1.5x) | **12.0 µs**, 14.1 µs (1.2x) | **29.1 µs**, 33.0 µs (1.1x) |
-| Verification, in batches of 64 | **2.6 µs**, 14.1 µs (5.4x) | **8.2 µs**, 14.1 µs (1.7x) | **17.8 µs**, 33.0 µs (1.9x) |
+| Key generation, a leaf | **4.7 µs** | 8.5 µs (1.8x) | 20.6 µs (4.4x) |
+| Signing, average of 64 | **1.5 ms** | 11.4 ms (7.6x) | 27.1 ms (18x) |
+| Verification | **9.5 µs** | 11.9 µs (1.3x) | 24.0 µs (2.5x) |
+| Verification, in batches of 64 | **2.6 µs** | 11.9 µs (4.6x) | 24.0 µs (9.2x) |
 
-With every thread, libxmss makes a leaf in 0.66 µs and a signature in 0.31 ms on the 9700X (16 threads),
-and in 2.9 µs and 0.86 ms on the M3 Pro (11). leanVM uses one thread for each key and signature.
+**Apple M3 Pro**
+
+| | libxmss | leanVM | eth-xmss-vrf |
+|---|---|---|---|
+| Key generation, a leaf | **18.1 µs** | 20.4 µs (1.1x) | 32.6 µs (1.8x) |
+| Signing, average of 64 | **5.1 ms** | 28.3 ms (5.5x) | 41.6 ms (8.1x) |
+| Verification | **12.6 µs** | 14.3 µs (1.1x) | 19.8 µs (1.6x) |
+| Verification, in batches of 64 | **8.9 µs** | 14.3 µs (1.6x) | 19.8 µs (2.2x) |
+
+**Ryzen 5 3600, AVX2** (provisional: the machine was busy)
+
+| | libxmss | leanVM | eth-xmss-vrf |
+|---|---|---|---|
+| Key generation, a leaf | **35.1 µs** | 40.3 µs (1.1x) | 61.7 µs (1.8x) |
+| Signing, average of 64 | **10.8 ms** | 55.1 ms (5.1x) | 80.6 ms (7.5x) |
+| Verification | 28.3 µs | **26.6 µs** (0.9x) | 40.1 µs (1.4x) |
+| Verification, in batches of 64 | **17.8 µs** | 26.6 µs (1.5x) | 40.1 µs (2.3x) |
+
+Signing is so much faster mostly because a `Signer` keeps the 1,024 leaves around the next one, which the
+others hash again for each signature. The others have no verification in batches.
+
+With all 11 threads of the M3 Pro, a leaf takes 2.8 µs, and 6.7 µs in eth-xmss-vrf. leanVM makes a key
+with one thread.
 
 ### A full key
 
 What one validator needs under the specification of ethlambda's `orb-devnet-1`: a leanXMSS key of 2^32
 leaves, and a VRF key of 2^32 slots. On the 9700X:
 
-| | libxmss, 16 threads | libxmss, 1 thread | leanVM |
-|---|---|---|---|
-| leanXMSS key | 47 min | 5.6 h | 14.6 h |
-| VRF key, made by leanVM on one thread | 12.5 min | 12.5 min | 12.5 min |
-| **Total** | **1.0 h (15x)** | **5.8 h (2.5x)** | **14.8 h** |
+| | libxmss, 16 threads | libxmss, 1 thread | leanVM, 1 thread | eth-xmss-vrf, 1 thread |
+|---|---|---|---|---|
+| leanXMSS key | 47 min | 5.6 h | 10.1 h | 24.6 h |
+| VRF key, 1 thread | 11 min (leanVM's) | 11 min (leanVM's) | 11 min | 12 min |
+| **Total** | **1.0 h** | **5.8 h** | **10.3 h** | **24.8 h** |
 
-These times are computed from those of a leaf and of a slot, not from a full run. Testnets use smaller
-keys: with 2^20 of each, the totals are 0.9 s, 5.1 s and 13 s.
+These times are computed from those of a leaf and of a slot, not from a full run. eth-xmss-vrf can use every
+thread too, for both keys, which was not measured on this machine.
+
+### Tools that make validator keys
+
+libxmss is a library: it makes no mnemonics, keystores or deposits. These do. The times are for a full
+leanXMSS key, as **their authors publish them, on other machines**, so they do not compare the code:
+
+| Tool | Hashes with | Without a GPU | With a GPU |
+|---|---|---|---|
+| [eth2-val-tools](https://github.com/ethpandaops/eth2-val-tools) `pq-keys` | leanVM 0.25, or its own GPU code | 22 h, one core of an M5 Max | 10 min, RTX 3090; 17 min, M5 Max |
+| [ethstaker-deposit-cli](https://github.com/ethstaker/ethstaker-deposit-cli), not released yet | eth-xmss-vrf 0.2.0, or its own GPU code | 4 h, all of a Ryzen 7 7700X | "minutes" |
+| [eth-xmss-vrf](https://github.com/ethereum/eth-xmss-vrf) `xmss keygen`: raw keys only | itself | 7.7 h, all of a Core Ultra 7 155H | 4.5 min, RTX 5090; 86 min, Intel Arc |
+| libxmss, for comparison | itself | 47 min, all of a Ryzen 7 9700X | none |
+
+A good GPU is faster than libxmss, which uses none.
 
 ### How it was measured
 
-`cargo run --release --bin bench` in `tools/cross-check`, the middle of three to five runs, in December
-2026. Both libraries choose their instructions at run time. The 9700X was idle for the first table, and
-the other two were 93% to 96% idle. The numbers of the 9700X and the M3 Pro are from just before key
-generation and signing began to zero their stack. That made no clear difference on the 9700X, and was not
-measured on the M3 Pro.
+With `tools/bench`, in December 2026. Each library is a program of its own, built with thin LTO and for each
+CPU: in one program with the others, leanVM was slower. On the 9700X and the 3600, on one core beside a running
+node: the middle of three runs on the 9700X, 98% idle, and the best of six on the 3600, 3% to 55% idle. On the
+M3 Pro, the best of six runs beside other work. The better of a build for that very CPU and one for
+`x86-64-v3` counts. The time with 16 threads is from an idle 9700X, before key generation began to zero its
+stack.
 
 ## Layout
 

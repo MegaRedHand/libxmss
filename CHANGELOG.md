@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- X-012: `tools/bench` replaces `bench` in `tools/cross-check`. It builds each library as a program of its own,
+  and adds eth-xmss-vrf. **The times of leanVM further down are too high:** in one program with libxmss, built
+  with fat LTO, it was slower than on its own. On its own on the 9700X it takes 8.5 us for a leaf, 11.4 ms to
+  sign and 11.9 us to verify, not 12.2, 16.2 and 14.1. The [README](README.md#speed) has the new numbers.
 - X-050: key generation and signing zero the stack they used, where parts of the seed stayed before
   ([limits](docs/guarantees.md#side-channels)). They need at least 128 KiB of free stack.
 - `Keygen::new` tells to compare the public key with the registered one when a key is made from stored nodes:

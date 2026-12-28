@@ -1,0 +1,25 @@
+[package]
+name = "bench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Outside the workspace: the other libraries are only references to compare with.
+[workspace]
+
+# One at a time: in one program, each changes how the others are compiled.
+[features]
+libxmss = ["dep:libxmss"]
+leanvm = ["dep:lean_xmss", "dep:lean_vrf"]
+eth = ["dep:eth-xmss-vrf"]
+
+[dependencies]
+eth-xmss-vrf = { git = "https://github.com/ethereum/eth-xmss-vrf.git", rev = "26b64d1", default-features = false, features = ["std"], optional = true }
+lean_vrf = { git = "https://github.com/leanEthereum/leanVM.git", rev = "521e2b25005600713d485a0fa9e89d8db240baec", optional = true }
+lean_xmss = { git = "https://github.com/leanEthereum/leanVM.git", rev = "521e2b25005600713d485a0fa9e89d8db240baec", optional = true }
+libxmss = { path = "../../crates/xmss", optional = true }
+
+# What all three set for themselves, but for libxmss's fat LTO.
+[profile.release]
+lto = "thin"
+codegen-units = 1

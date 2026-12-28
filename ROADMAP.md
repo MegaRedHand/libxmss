@@ -14,7 +14,8 @@ path is proven in Lean to return exactly what the
 ## Now, next
 
 - **Done:** phases 1 to 5 ([results](#phase-gates)).
-- **Now:** phase 6. What is left needs this repository to be public.
+- **Now:** X-071, one signature with AVX2: leanVM is faster there. The rest of phase 6 needs this
+  repository to be public.
 - **X-068:** done on a local branch of `orb-devnet-1`: same keys, signatures and key files as leanVM, and
   its tests pass. It cannot be pushed while this repository is private. `pq-devnet-5` first needs leanVM
   0.26. A signer keeps 48 KiB for each key, which may be too much for thousands of validators.
@@ -90,6 +91,9 @@ In this order. A lower one waits when it conflicts with a higher one.
   tests also pass. Miri finds no undefined behaviour, but cannot run the Arm kernel. On one thread, each
   is faster than leanVM on the same machine at key generation, signing and verification
   ([numbers](CHANGELOG.md)). Only the 9700X was idle: the others were 93% to 97% idle.
+  **Corrected the same day:** the benchmark slowed leanVM down. Measured on its own, it verifies one signature
+  faster than our AVX2 kernel (26.6 against 28.3 us on a Ryzen 5 3600, busy). That criterion is open again,
+  as X-071. All others still hold.
 - **Phase 5, 2026-12-28: passed.** G1 to G5 are proven for the default build, except that threads are
   assumed to return what one does, and tested. Each operation is measured against leanVM. The next phase
   is still the right one.
@@ -102,8 +106,9 @@ IDs are never reused. A finished task moves to the changelog.
 |---|---|---|---|
 | X-068 | ethlambda's PQ branches run libxmss | Their tests pass, on a branch that anyone can build | X-051 |
 | X-051 | Switch CI on when the repository goes public | All jobs pass on `main`; `main` is protected | |
-| X-069 | A Lean specification of leanVRF | Key generation, proofs and their verification, written from leanVM's `doc/lean_vrf` and compared with its Rust on the same inputs: there is none in Lean today. Reviewed independently, as it joins what is trusted | |
-| X-070 | leanVRF in Rust | Same roots, proofs and caches as leanVM's `lean_vrf`. Proven equal to X-069 and never to panic. Key generation on several threads, that can stop and go on. Every operation measured against leanVM on Arm, AVX2 and AVX-512 | X-069 |
+| X-071 | Verify one signature with AVX2 faster than leanVM | On an idle Ryzen 5 3600, with `tools/bench`. Proven like the rest | |
+| X-069 | Take on a specification of leanVRF | The Lean one of [eth-xmss-vrf](https://github.com/ethereum/eth-xmss-vrf/blob/master/formal/EthVRF/Spec/LeanVrf.lean), pinned. Compared on the same inputs with the Python of consensus-specs, which is the official one (`specs/izar`), and with leanVM's Rust. Reviewed independently, as it joins what is trusted | |
+| X-070 | leanVRF in Rust | Same roots, proofs and caches as leanVM's `lean_vrf`. Proven equal to X-069 and never to panic. Key generation on several threads, that can stop and go on. Every operation measured against leanVM and eth-xmss-vrf on Arm, AVX2 and AVX-512 | X-069 |
 
 ## Not planned
 
