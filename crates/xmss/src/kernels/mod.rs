@@ -15,6 +15,36 @@ macro_rules! entry_points {
         }
 
         #[target_feature(enable = $feature)]
+        pub(crate) fn vrf_roots(seed: &Seed, first: u64) -> [Value; 8] {
+            vrf_lanes::roots::<$lane>(seed, first)
+        }
+
+        #[target_feature(enable = $feature)]
+        pub(crate) fn vrf_leaves(
+            seed: &Seed,
+            batch: u64,
+            skip: usize,
+            count: usize,
+            wanted: usize,
+        ) -> (Value, Vec<Value>) {
+            vrf_lanes::leaf_run::<$lane, $single>(seed, batch, skip, count, wanted)
+        }
+
+        #[target_feature(enable = $feature)]
+        pub(crate) fn vrf_pairs(below: &[Value]) -> Vec<Value> {
+            vrf_lanes::pairs::<$lane>(below)
+        }
+
+        #[target_feature(enable = $feature)]
+        pub(crate) fn vrf_verify(claims: &[vrf_lanes::Claim]) -> [bool; 8] {
+            if claims.len() == 1 {
+                vrf_lanes::verify::<$single>(claims)
+            } else {
+                vrf_lanes::verify::<$lane>(claims)
+            }
+        }
+
+        #[target_feature(enable = $feature)]
         pub(crate) fn search(block: &[u64; 17], r: Counter, from: u64, to: u64) -> u64 {
             lanes::search::<$lane>(block, r, from, to)
         }
@@ -213,9 +243,9 @@ pub fn permute<S: Lane>(state: &[S; 25]) -> [S; 25] {
     a
 }
 
-/// The first three lanes of the permutation. The last round computes nothing else.
+/// The first row of the permutation. The last round computes nothing else.
 #[inline(always)]
-pub fn permute_first<S: Lane>(state: &[S; 25]) -> [S; 3] {
+pub fn permute_first<S: Lane>(state: &[S; 25]) -> [S; 5] {
     let (b, c) = rounds(state, 22);
     let mut a = b;
     let c = round(&b, &c, RC[22], &mut a);
@@ -233,6 +263,8 @@ pub fn permute_first<S: Lane>(state: &[S; 25]) -> [S; 3] {
         S::xor(S::chi(b0, b1, b2), S::splat(RC[23])),
         S::chi(b1, b2, b3),
         S::chi(b2, b3, b4),
+        S::chi(b3, b4, b0),
+        S::chi(b4, b0, b1),
     ]
 }
 

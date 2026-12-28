@@ -1,6 +1,7 @@
 //! Asked for several threads on a system that starts none, the results are the same.
 
 use libxmss::signer::{Keygen, verify};
+use libxmss::vrf;
 
 #[test]
 #[cfg_attr(miri, ignore)]
@@ -24,4 +25,9 @@ fn signs() {
     let (public, signer) = keygen.finish(0).unwrap();
     let signature = signer.with_threads(4).sign(1, &[1; 40]).unwrap();
     assert!(verify(&public, &[1; 40], &signature));
+    let mut keygen = vrf::Keygen::new(&[3; 32], 7, 4000, Vec::new()).unwrap();
+    keygen.advance(usize::MAX, 4);
+    let mut key = keygen.finish().unwrap();
+    let proof = key.prove(2000).unwrap();
+    assert!(vrf::verify(&key.root(), 2000, &proof));
 }

@@ -2,6 +2,7 @@
 //!
 //! * [`signer`]: the fast API.
 //! * [`scheme`]: the same scheme in simple code, one hash at a time.
+//! * [`vrf`]: leanVRF, which goes with it.
 //!
 //! The hidden modules are the parts, public for the tests only.
 //!
@@ -25,6 +26,8 @@ pub mod signer;
 pub mod sponge;
 #[doc(hidden)]
 pub mod tree;
+pub mod vrf;
+mod vrf_lanes;
 mod wipe;
 #[doc(hidden)]
 pub mod wots;

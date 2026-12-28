@@ -40,3 +40,10 @@ axiom core.core_arch.x86.__m128i : Type
 @[rust_type "core::core_arch::x86::__m512i"]
 axiom core.core_arch.x86.__m512i : Type
 
+/-- [core::mem::maybe_uninit::MaybeUninit]
+    Source: '/rustc/library/core/src/mem/maybe_uninit.rs', lines 355:0-355:24
+    Name pattern: [core::mem::maybe_uninit::MaybeUninit]
+    Visibility: public -/
+@[rust_type "core::mem::maybe_uninit::MaybeUninit"]
+axiom core.mem.maybe_uninit.MaybeUninit (T : Type _) : Type
+

@@ -8,6 +8,7 @@ use std::sync::atomic::{Ordering, compiler_fence};
 
 use crate::scheme::SecretKey;
 use crate::signer::Keygen;
+use crate::vrf::Tree;
 
 fn wipe(secret: &mut [u8; 32]) {
     for byte in secret {
@@ -52,5 +53,11 @@ impl Drop for Keygen {
     fn drop(&mut self) {
         wipe(&mut self.seed);
         wipe(&mut self.prf);
+    }
+}
+
+impl Drop for Tree {
+    fn drop(&mut self) {
+        wipe(&mut self.seed);
     }
 }

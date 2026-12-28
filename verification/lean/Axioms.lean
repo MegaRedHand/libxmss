@@ -44,3 +44,32 @@ open libxmss.Proofs
 #print axioms Vrf.secret_official
 #print axioms Vrf.root_official
 #print axioms Vrf.proof_official
+
+-- The fast leanVRF: `vrf`.
+#print axioms Vrf.Keygen.new.spec
+#print axioms Vrf.Keygen.nodes.spec
+#print axioms Vrf.Keygen.start.spec
+#print axioms Vrf.Keygen.resume.spec
+#print axioms Vrf.Keygen.left.spec
+#print axioms Vrf.Keygen.advance.spec
+#print axioms Vrf.Keygen.finish.spec
+#print axioms Vrf.Keygen.makes_key
+#print axioms Vrf.Key.root_spec
+#print axioms Vrf.Key.prove.spec
+#print axioms Vrf.Key.prepare_spec
+#print axioms Vrf.Key.to_bytes.spec
+#print axioms Vrf.Key.from_bytes.spec
+#print axioms Vrf.Key.reload.spec
+#print axioms Vrf.keyAll.spec
+#print axioms Vrf.Key.prove.verifies
+#print axioms Vrf.Claim.new.spec
+#print axioms Vrf.verify.spec
+#print axioms Vrf.verify_batch.spec
+-- With any nodes that `Keygen::new` accepts, or a cache has, also wrong ones: every call returns.
+#print axioms Vrf.Keygen.new.ok
+#print axioms Vrf.Keygen.advance.any
+#print axioms Vrf.Keygen.finish.any
+#print axioms Vrf.Key.root.spec
+#print axioms Vrf.Key.prepare.spec
+#print axioms Vrf.Key.prove.any
+#print axioms Vrf.Key.to_bytes.any

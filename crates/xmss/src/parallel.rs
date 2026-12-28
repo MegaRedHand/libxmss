@@ -1,4 +1,4 @@
-//! The two long computations, on several threads. Any number of threads gives the same result.
+//! The long computations, on several threads. Any number of threads gives the same result.
 //!
 //! No theorem covers this file: Aeneas does not model threads. Each thread only calls [`Engine`]
 //! functions, which are proven, and takes its work from a counter. The calling thread works too, so
@@ -12,6 +12,7 @@ use crate::dispatch::Engine;
 use crate::hash::{Hash, Seed};
 use crate::lanes::Counter;
 use crate::signer::root;
+use crate::vrf::{Tree, VALUE_LEN, Value};
 use crate::wipe::WipeStack;
 
 /// More threads than this gain nothing.
@@ -20,15 +21,20 @@ const MAX_THREADS: usize = 1024;
 /// The randomizers a thread tries at a time.
 const STEP: u64 = 1024;
 
-/// Runs `work` on this thread and on up to `threads - 1` more, as many as the system starts.
+/// Runs `work` on this thread and on up to `threads - 1` more, as many as the system starts. Each one zeroes
+/// the stack that it used.
 fn on_threads(threads: usize, work: impl Fn() + Sync) {
+    let wiped = || {
+        let _wipe = WipeStack;
+        work();
+    };
     thread::scope(|scope| {
         for _ in 1..threads.min(MAX_THREADS) {
-            if thread::Builder::new().spawn_scoped(scope, &work).is_err() {
+            if thread::Builder::new().spawn_scoped(scope, wiped).is_err() {
                 break;
             }
         }
-        work();
+        wiped();
     });
 }
 
@@ -68,7 +74,6 @@ pub fn roots(
     let next = AtomicU64::new(from as u64);
     let out = Mutex::new(vec![[0; 20]; (to - from) as usize]);
     on_threads(threads.min((to - from) as usize), || {
-        let _wipe = WipeStack;
         loop {
             let j = next.fetch_add(1, Ordering::Relaxed);
             if j >= to as u64 {
@@ -76,6 +81,32 @@ pub fn roots(
             }
             let node = root(engine, p, seed, height, j as u32);
             out.lock().unwrap()[(j - from as u64) as usize] = node;
+        }
+    });
+    out.into_inner().unwrap()
+}
+
+/// [`Tree::nodes`], a few at a time.
+pub fn vrf_nodes(
+    engine: Engine,
+    threads: usize,
+    tree: &Tree,
+    z: u32,
+    from: u64,
+    to: u64,
+) -> Vec<Value> {
+    let step = Tree::step(z);
+    let next = AtomicU64::new(from);
+    let out = Mutex::new(vec![[0; VALUE_LEN]; (to - from) as usize]);
+    on_threads(threads.min((to - from).div_ceil(step) as usize), || {
+        loop {
+            let start = next.fetch_add(step, Ordering::Relaxed);
+            if start >= to {
+                return;
+            }
+            let nodes = tree.nodes(engine, z, start, to.min(start + step));
+            let at = (start - from) as usize;
+            out.lock().unwrap()[at..at + nodes.len()].copy_from_slice(&nodes);
         }
     });
     out.into_inner().unwrap()

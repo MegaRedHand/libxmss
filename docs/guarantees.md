@@ -1,7 +1,8 @@
 # Guarantees
 
 What libxmss promises, and what fails if a promise breaks. `keygen`, `sign` and `verify` of the
-spec are read with its permutation set to its own `keccakF1600`.
+spec are read with its permutation set to its own `keccakF1600`. For `vrf`, "the spec" is the Lean
+specification of leanVRF ([what it is](trust.md#the-specification-of-leanvrf)).
 
 | ID | Guarantee | Checked by |
 |---|---|---|
@@ -12,7 +13,7 @@ spec are read with its permutation set to its own `keccakF1600`.
 | G5 | **One answer everywhere.** The output does not depend on the kernel, the lane count, the number of threads or what is cached. | theorem; the thread code is tested |
 | G6 | **One signature for each leaf.** `Signer::sign` never signs at a leaf that signed before, also after a restart, if the last `next_leaf` was stored. | theorem |
 
-They hold for the simple code (`scheme`) and for the fast one (`signer`) with every kernel: scalar,
+They hold for the simple code (`scheme`) and for the fast one (`signer`, `vrf`) with every kernel: scalar,
 NEON with SHA3, AVX2 and AVX-512. The theorems are in `verification/lean/Libxmss/Proofs/`:
 
 | Rust | Theorems |
@@ -21,6 +22,17 @@ NEON with SHA3, AVX2 and AVX-512. The theorems are in `verification/lean/Libxmss
 | `signer::verify`, `verify_batch` | `signer.verify.spec`, `signer.verify_batch.spec` |
 | `signer::Keygen` | `Keygen.start.spec`, `new.spec`, `resume.spec`, `advance.spec`, `finish.spec`: stopped and resumed anywhere, it makes the specification's key. `Keygen.restart`: a key made again from its stored nodes and `next_leaf` goes on signing, with G6 over both runs |
 | `signer::Signer` | `signerAll.spec`: any sequence of calls gives the specification's signatures. `signerAll.once` and `restart`: G6. `signerAll.deterministic`: G4. `signerAll.correct`: `signer::verify` accepts them all |
+| `vrf::verify`, `verify_batch` | `Vrf.verify.spec`, `Vrf.verify_batch.spec`: for any bytes and every 64-bit slot |
+| `vrf::Keygen` | `Vrf.Keygen.makes_key`: from any seed and range of slots, any steps that make all the nodes, on any numbers of threads and with a restart after any of them, give the key |
+| `vrf::Key` | `Vrf.Key.root_spec`: its root is the specification's. `Vrf.keyAll.spec`: in any sequence of `prove`, `prepare` and of writing and reading the cache, each proof is the specification's, and only the slots outside of the range have none. `Vrf.Key.prove.verifies`: `verify` accepts them |
+| `vrf::Key::from_bytes` | `Vrf.Key.from_bytes.spec`: takes any bytes; gives back the key whose cache it reads; any key that it gives has the root it was given, and valid proofs of its first and last slot |
+| The same, after `vrf::Keygen::new` took wrong nodes | `Vrf.Keygen.new.ok`, `advance.any`, `finish.any`, `Vrf.Key.root.spec`, `prove.any`, `prepare.spec`, `to_bytes.any`: every call returns. The root is then another one, unless there is a collision |
+
+## A cache of leanVRF from somebody else
+
+`Key::from_bytes` compares the root and verifies the proofs of the first and the last slot. No theorem says that
+the other proofs are right: nodes other than the key's under the same root are a collision of SHAKE256. With such
+nodes a proof is wrong, but `verify` refuses it.
 
 ## Deterministic signing (G4)
 
@@ -55,9 +67,9 @@ This makes signing the *same* message twice at a leaf safe, which
 ## The model does what the Rust does
 
 - No theorem covers Charon and Aeneas. `make difftest` runs the compiled Rust, the model and the
-  specification on the same Keccak states, messages, keys and signatures, valid and damaged, and the
-  three must agree. Lean interprets the model and the specification. One key, signature and
-  verification go through the fast API, on the scalar kernel and on the Arm one.
+  specification on the same Keccak states, messages, keys, signatures and VRF proofs, valid and damaged,
+  and the three must agree. Lean interprets the model and the specification. One key, signature and
+  verification go through the fast API, and three VRF keys, on the scalar kernel and on the Arm one.
 
 ## The checks notice a bug
 
@@ -77,9 +89,9 @@ Tested, not proven.
 - **Wiping:** the seed and the nonce key are zeroed when a key, a signer or a key generation is
   dropped. Key generation and signing zero the stack they used before they return, also on the threads
   that make a key. In a release build, `tests/stack.rs` looks there for the seed, the nonce key and the
-  start of the chains, on the calling thread. It does not look for what they can be computed from, such
-  as the state of a hash. Copies can stay in registers, and where a key was before it moved, as into
-  `Signer::new`.
+  start of the chains, and for the first secrets of a VRF key, on the calling thread. It does not look for
+  what they can be computed from, such as the state of a hash. Copies can stay in registers, and where a key
+  was before it moved, as into `Signer::new`.
 
 ## Not guaranteed by a proof
 

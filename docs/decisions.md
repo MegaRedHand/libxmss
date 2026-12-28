@@ -8,6 +8,11 @@ Newest first. An answer counts when the owner gave it; its date is here.
 - **AVX-512** stays.
 - **Still private.**
 
+Defaults chosen by the agent, open to veto:
+
+- **A third public module, `vrf`.** A key can cover a range of slots, as leanVM's for test networks, though the
+  official specification only has keys over all slots. The cache of a key is leanVM's, byte for byte.
+
 ## 2026-12-24
 
 - **Name:** `libxmss`.

@@ -1,3 +1,4 @@
+import EthVRF.Spec.LeanVrf
 import Libxmss.Proofs.Run
 
 /-!
@@ -48,6 +49,8 @@ def array (n : Std.Usize) (x : List UInt8) : Result (Std.Array Std.U8 n) :=
   if h : (x.map u8).length = n.val then ok (Std.Array.from (x.map u8) h) else .fail .panic
 
 def u32 (n : ℕ) : Std.U32 := ⟨BitVec.ofNat _ n⟩
+
+def u64 (n : ℕ) : Std.U64 := ⟨BitVec.ofNat _ n⟩
 
 /-- What the model returned: a panic is not an answer of the Rust, so it never matches. -/
 def answer (r : Result String) : String :=
@@ -154,6 +157,50 @@ def modelFastSign (kernel : String) (seed : List UInt8) (b e : ℕ) (m : List UI
       | .Err _ => ok "-"
       | .Ok signature => ok (print (bytes (pk.val ++ signature.val)))
 
+/-- The root and the proof of a slot, `-` if either is refused. -/
+def modelVrf (kernel : String) (seed : List UInt8) (first last slot : ℕ) : Result String := do
+  let seed ← array _ seed
+  let keygen ← vrf.Keygen.new seed (u32 first) (u32 last) (alloc.vec.Vec.new _)
+  match keygen with
+  | none => ok "-"
+  | some keygen =>
+    let keygen ← keygen.advance 70000#usize 1#usize
+    let key ← keygen.finish
+    match key with
+    | none => ok "-"
+    | some key =>
+      let root ← key.root
+      let (proof, _) ← vrf.Key.prove { key with engine := engine kernel } (u32 slot)
+      match proof with
+      | none => ok "-"
+      | some proof => ok (print (bytes (root.val ++ proof.val)))
+
+def vrfClaim (x : List UInt8 × ℕ × List UInt8) : Result vrf_lanes.Claim := do
+  let root ← slice x.1
+  let proof ← slice x.2.2
+  let claim ← vrf_lanes.Claim.new root (u64 x.2.1) proof
+  match claim with
+  | none => .fail .panic
+  | some claim => ok claim
+
+def modelOneVrf (x : List UInt8 × ℕ × List UInt8) : Result Bool := do
+  let root ← slice x.1
+  let proof ← slice x.2.2
+  vrf.verify root (u64 x.2.1) proof
+
+/-- Two proofs, one after the other or together. -/
+def modelVrfVerify (kernel : String) (x y : List UInt8 × ℕ × List UInt8) : Result String := do
+  if kernel = "vector" then
+    let claimX ← vrfClaim x
+    let claimY ← vrfClaim y
+    let claims ← sliceOf [claimX, claimY]
+    let valid ← dispatch.Engine.vrf_verify (engine kernel) claims
+    ok (toString (valid.val.take 2))
+  else
+    let validX ← modelOneVrf x
+    let validY ← modelOneVrf y
+    ok (toString [validX, validY])
+
 /-! ## The specification -/
 
 def specKeccakF (x : List UInt8) : String :=
@@ -166,6 +213,11 @@ def specSign (seed : List UInt8) (b e : ℕ) (m : List UInt8) : String :=
     match run (Spec.sign key e m) with
     | some signature => print (pk ++ signature)
     | none => "-"
+  else "-"
+
+def specVrf (seed : List UInt8) (first last slot : ℕ) : String :=
+  if first ≤ slot ∧ slot ≤ last then
+    print (LeanVrf.publicKeyBytes seed first last ++ LeanVrf.proveBytes seed first last slot)
   else "-"
 
 /-! ## Lines -/
@@ -192,6 +244,14 @@ def both (line : List String) : String × String :=
   | ["fast_sign", kernel, seed, b, e, m] =>
     let (seed, b, e, m) := (parse seed, b.toNat!, e.toNat!, parse m)
     (answer (modelFastSign kernel seed b e m), specSign seed b e m)
+  | ["vrf", kernel, seed, first, last, slot] =>
+    let (seed, first, last, slot) := (parse seed, first.toNat!, last.toNat!, slot.toNat!)
+    (answer (modelVrf kernel seed first last slot), specVrf seed first last slot)
+  | ["vrf_verify", kernel, root, slot, proof, root', slot', proof'] =>
+    let x := (parse root, slot.toNat!, parse proof)
+    let y := (parse root', slot'.toNat!, parse proof')
+    let spec (x : List UInt8 × ℕ × List UInt8) := LeanVrf.verifyBytes x.1 x.2.1.toUInt64 x.2.2
+    (answer (modelVrfVerify kernel x y), toString [spec x, spec y])
   | _ => ("BAD INPUT", "BAD INPUT")
 
 def main : IO Unit := do

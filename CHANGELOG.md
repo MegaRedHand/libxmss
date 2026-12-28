@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- X-070: leanVRF, as the module `vrf`: `Keygen`, which can stop, go on and use several threads, `Key`, `verify` and
+  `verify_batch`, with every kernel. Proven equal to the specification of X-069, and never to panic, also from
+  wrong nodes or a wrong cache. Key generation hashes as many batches of 1,024 secrets at once as the kernel has
+  lanes, and keeps only the nodes that wait for their sibling. The [README](README.md#speed) has the times:
+  1.4 to 3.7 times as fast as leanVM. Reviewed independently, tested with AVX2 and AVX-512 on real CPUs, and Miri
+  finds nothing.
+- The planted bugs for leanVRF found one gap in the tests: nothing tried a proof that is too long.
+- Each thread zeroes its stack in one place, `on_threads`.
+- `make difftest` runs six Lean processes, for 87 inputs in 2.5 minutes.
 - X-069: a specification of leanVRF in Lean, the one of eth-xmss-vrf at `26b64d1`. Its secrets, root and proofs
   over all slots are proven equal to the official Python (consensus-specs `94a7e43`), written again in Lean.
   leanVM, the official Python and the Lean agree on 13 keys, 37 proofs and 99 verdicts (`make vrf-vectors`).

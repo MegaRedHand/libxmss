@@ -390,9 +390,9 @@ theorem index_RC23 :
   simp [Array.index_usize]
 
 set_option maxRecDepth 4096 in
-/-- The first three lanes of the permutation. -/
+/-- The first row of the permutation. -/
 theorem permute_first.spec (a : Array S 25#usize) :
-    kernels.permute_first L a ⦃ r => ∀ k < K.width, ∀ i < 3,
+    kernels.permute_first L a ⦃ r => ∀ k < K.width, ∀ i < 5,
       K.lane r.val[i]! k = Keccak.lane (Keccak.keccakF1600 (K.state a k)) i ⦄ := by
   refine WP.spec_bind (rounds.spec K a 22#usize 11 rfl (by decide)) fun ⟨b, c⟩ hb ↦ ?_
   simp only [index_RC22, bind_ok]

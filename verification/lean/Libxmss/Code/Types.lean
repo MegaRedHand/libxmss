@@ -22,20 +22,20 @@ set_option maxRecDepth 2048
 namespace libxmss
 
 /-- [libxmss::dispatch::Kind]
-    Source: 'crates/xmss/src/dispatch.rs', lines 14:0-22:1 -/
+    Source: 'crates/xmss/src/dispatch.rs', lines 15:0-23:1 -/
 @[discriminant isize]
 inductive dispatch.Kind where
 | Scalar : dispatch.Kind
 | Neon : dispatch.Kind
 
 /-- [libxmss::dispatch::Engine]
-    Source: 'crates/xmss/src/dispatch.rs', lines 26:0-26:24
+    Source: 'crates/xmss/src/dispatch.rs', lines 27:0-27:24
     Visibility: public -/
 @[reducible]
 def dispatch.Engine := dispatch.Kind
 
 /-- Trait declaration: [libxmss::kernels::Lane]
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 42:0-65:1
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 72:0-95:1
     Visibility: public -/
 structure kernels.Lane (Self : Type _) where
   WIDTH : Result Std.Usize
@@ -101,12 +101,33 @@ structure lanes.Claim where
   values : Array (Array Std.U64 3#usize) 80#usize
   path : Array (Array Std.U64 3#usize) 32#usize
 
+/-- [libxmss::vrf_lanes::Secrets]
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 130:0-134:1 -/
+structure vrf_lanes.Secrets (S : Type _) where
+  state : Array S 25#usize
+  «at» : Std.Usize
+
+/-- [libxmss::vrf_lanes::Claim]
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 274:0-279:1
+    Visibility: public -/
+structure vrf_lanes.Claim where
+  root : Array Std.U64 5#usize
+  slot : Std.U64
+  values : Array (Array Std.U64 5#usize) 33#usize
+
 /-- [libxmss::sponge::Sponge]
     Source: 'crates/xmss/src/sponge.rs', lines 10:0-13:1
     Visibility: public -/
 structure sponge.Sponge where
   state : Array Std.U64 25#usize
   «at» : Std.Usize
+
+/-- [libxmss::vrf::Tree]
+    Source: 'crates/xmss/src/vrf.rs', lines 57:0-61:1 -/
+structure vrf.Tree where
+  seed : Array Std.U8 32#usize
+  first : Std.U32
+  last : Std.U32
 
 /-- [libxmss::scheme::SecretKey]
     Source: 'crates/xmss/src/scheme.rs', lines 20:0-28:1
@@ -120,7 +141,7 @@ structure scheme.SecretKey where
   upper : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize))
 
 /-- [libxmss::wipe::WipeStack]
-    Source: 'crates/xmss/src/wipe.rs', lines 26:0-26:28 -/
+    Source: 'crates/xmss/src/wipe.rs', lines 27:0-27:28 -/
 @[reducible]
 def wipe.WipeStack := Unit
 
@@ -153,5 +174,30 @@ inductive signer.Refused where
 | OutOfRange : signer.Refused
 | Used : signer.Refused
 | NoRandomizer : signer.Refused
+
+/-- [libxmss::vrf::Run]
+    Source: 'crates/xmss/src/vrf.rs', lines 64:0-67:1 -/
+structure vrf.Run where
+  start : Std.U64
+  nodes : alloc.vec.Vec (Array Std.U8 40#usize)
+
+/-- [libxmss::vrf::Keygen]
+    Source: 'crates/xmss/src/vrf.rs', lines 228:0-233:1
+    Visibility: public -/
+structure vrf.Keygen where
+  tree : vrf.Tree
+  height : Std.U32
+  nodes : alloc.vec.Vec (Array Std.U8 40#usize)
+
+/-- [libxmss::vrf::Key]
+    Source: 'crates/xmss/src/vrf.rs', lines 337:0-348:1
+    Visibility: public -/
+structure vrf.Key where
+  tree : vrf.Tree
+  height : Std.U32
+  upper : alloc.vec.Vec vrf.Run
+  near : alloc.vec.Vec vrf.Run
+  near_at : Std.U64
+  engine : dispatch.Engine
 
 end libxmss

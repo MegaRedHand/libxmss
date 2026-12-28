@@ -245,12 +245,12 @@ axiom core.core_arch.x86_64.avx._mm256_extract_epi64
   (INDEX : Std.I32) : core.core_arch.x86.__m256i → Result Std.I64
 
 /-- [libxmss::dispatch::{libxmss::dispatch::Engine}::detect]:
-    Source: 'crates/xmss/src/dispatch.rs', lines 58:4-72:5
+    Source: 'crates/xmss/src/dispatch.rs', lines 59:4-73:5
     Visibility: public -/
 axiom dispatch.Engine.detect : Result dispatch.Engine
 
 /-- [libxmss::parallel::search]:
-    Source: 'crates/xmss/src/parallel.rs', lines 36:0-56:1
+    Source: 'crates/xmss/src/parallel.rs', lines 42:0-62:1
     Visibility: public -/
 axiom parallel.search
   :
@@ -258,7 +258,7 @@ axiom parallel.search
     → Std.U64 → Result Std.U64
 
 /-- [libxmss::parallel::roots]:
-    Source: 'crates/xmss/src/parallel.rs', lines 59:0-82:1
+    Source: 'crates/xmss/src/parallel.rs', lines 65:0-87:1
     Visibility: public -/
 axiom parallel.roots
   :
@@ -266,11 +266,19 @@ axiom parallel.roots
     32#usize → Std.U32 → Std.U32 → Std.U32 → Result (alloc.vec.Vec
     (Array Std.U8 20#usize))
 
+/-- [libxmss::parallel::vrf_nodes]:
+    Source: 'crates/xmss/src/parallel.rs', lines 90:0-113:1
+    Visibility: public -/
+axiom parallel.vrf_nodes
+  :
+  dispatch.Engine → Std.Usize → vrf.Tree → Std.U32 → Std.U64 →
+    Std.U64 → Result (alloc.vec.Vec (Array Std.U8 40#usize))
+
 /-- [libxmss::wipe::wipe]:
-    Source: 'crates/xmss/src/wipe.rs', lines 12:0-18:1 -/
+    Source: 'crates/xmss/src/wipe.rs', lines 13:0-19:1 -/
 axiom wipe.wipe : Array Std.U8 32#usize → Result (Array Std.U8 32#usize)
 
 /-- [libxmss::wipe::wipe_stack]:
-    Source: 'crates/xmss/src/wipe.rs', lines 35:0-42:1 -/
+    Source: 'crates/xmss/src/wipe.rs', lines 36:0-43:1 -/
 axiom wipe.wipe_stack : Result Unit
 

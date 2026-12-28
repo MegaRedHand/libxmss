@@ -40,3 +40,10 @@ axiom core.core_arch.arm_shared.neon.uint64x1_t : Type
 @[rust_type "core::core_arch::arm_shared::neon::int64x2_t"]
 axiom core.core_arch.arm_shared.neon.int64x2_t : Type
 
+/-- [core::mem::maybe_uninit::MaybeUninit]
+    Source: '/rustc/library/core/src/mem/maybe_uninit.rs', lines 355:0-355:24
+    Name pattern: [core::mem::maybe_uninit::MaybeUninit]
+    Visibility: public -/
+@[rust_type "core::mem::maybe_uninit::MaybeUninit"]
+axiom core.mem.maybe_uninit.MaybeUninit (T : Type _) : Type
+

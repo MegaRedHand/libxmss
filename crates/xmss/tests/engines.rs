@@ -2,6 +2,8 @@
 
 use libxmss::dispatch::{Claim, Counter, Engine, digest_block, hash_of, level_start};
 use libxmss::hash::Hash;
+use libxmss::sponge::Sponge;
+use libxmss::vrf::{self, Value};
 use libxmss::{scheme, tree, wots};
 
 fn next(x: &mut u64) -> u64 {
@@ -72,6 +74,88 @@ fn check_least(engine: Engine) {
     for to in c - 8..=c {
         assert_eq!(engine.search(&block, r, c - 9, to), to);
     }
+}
+
+fn shake(parts: &[&[u8]]) -> Value {
+    let sponge = Sponge::new();
+    parts.iter().fold(sponge, |s, x| s.absorb(x)).shake256()
+}
+
+/// The secrets and the leaves of a batch, by the scalar sponge.
+fn vrf_batch(seed: &[u8; 32], batch: u64) -> (Vec<Value>, Vec<Value>) {
+    let secrets: [u8; 40960] = Sponge::new()
+        .absorb(b"VRF_SECRET")
+        .absorb(seed)
+        .absorb(&batch.to_le_bytes())
+        .shake256();
+    let secrets: Vec<Value> = secrets.chunks(40).map(|x| x.try_into().unwrap()).collect();
+    let leaf = |(i, x): (usize, &Value)| {
+        let slot = 1024 * batch + i as u64;
+        shake(&[b"VRF_LEAF", x, &slot.to_le_bytes()])
+    };
+    let leaves = secrets.iter().enumerate().map(leaf).collect();
+    (secrets, leaves)
+}
+
+fn check_vrf(engine: Engine) {
+    let seed = std::array::from_fn(|i| 3 * i as u8 + 1);
+    // The first batches, and the last ones of a tree.
+    for first in [0, (1 << 22) - 8] {
+        let roots = engine.vrf_roots(&seed, first);
+        for (k, root) in roots.iter().take(engine.width()).enumerate() {
+            let (secrets, mut level) = vrf_batch(&seed, first + k as u64);
+            for (skip, count, wanted) in [(0, 1024, 1023), (5, 1, 0), (992, 32, 7), (17, 15, 14)] {
+                let (secret, leaves) =
+                    engine.vrf_leaves(&seed, first + k as u64, skip, count, wanted);
+                assert_eq!(secret, secrets[skip + wanted]);
+                assert_eq!(leaves, level[skip..skip + count]);
+            }
+            while level.len() > 1 {
+                let above: Vec<Value> = level.chunks(2).map(|x| shake(&[&x[0], &x[1]])).collect();
+                // Any number of pairs, as fewer than the lanes.
+                for count in 0..above.len().min(20) {
+                    assert_eq!(engine.vrf_pairs(&level[..2 * count]), above[..count]);
+                }
+                assert_eq!(engine.vrf_pairs(&level), above);
+                level = above;
+            }
+            assert_eq!(*root, level[0]);
+        }
+    }
+
+    let mut keygen = vrf::Keygen::new(&seed, 3, 40, Vec::new()).unwrap();
+    keygen.advance(usize::MAX, 1);
+    let mut key = keygen.finish().unwrap();
+    let root = key.root();
+    let mut random = 5;
+    for round in 0..200 {
+        let (mut claims, mut expected) = (Vec::new(), Vec::new());
+        for _ in 0..1 + round % engine.width() {
+            let at = 3 + next(&mut random) as u32 % 38;
+            let (mut root, mut slot, mut proof) = (root, at as u64, key.prove(at).unwrap());
+            let (byte, bit) = (next(&mut random) as usize, next(&mut random) % 64);
+            let kind = next(&mut random) % 5;
+            match kind {
+                0 => root[byte % 40] ^= 1 << (bit % 8),
+                1 => slot ^= 1 << bit,
+                2 => proof[byte % 1320] ^= 1 << (bit % 8),
+                _ => {}
+            }
+            claims.push(vrf::Claim::new(&root, slot, &proof).unwrap());
+            // Only the slot's low 32 bits choose the sides, but its leaf has them all.
+            expected.push(kind > 2);
+        }
+        expected.resize(8, false);
+        assert_eq!(engine.vrf_verify(&claims)[..], expected);
+    }
+    // More claims than lanes, or none: the first proof must not vouch for the others.
+    let proof = key.prove(9).unwrap();
+    let valid = vrf::Claim::new(&root, 9, &proof).unwrap();
+    assert_eq!(
+        engine.vrf_verify(&vec![valid; engine.width() + 1]),
+        [false; 8]
+    );
+    assert_eq!(engine.vrf_verify(&[]), [false; 8]);
 }
 
 /// The value of `name` in the specification's vectors.
@@ -212,6 +296,11 @@ fn open() {
 fn verify() {
     each(check_verify);
     each(check_refused_batches);
+}
+
+#[test]
+fn vrf_hashes() {
+    each(check_vrf);
 }
 
 #[test]

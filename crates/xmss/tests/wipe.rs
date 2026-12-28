@@ -7,6 +7,7 @@ use libxmss::hash::{KEYS, address};
 use libxmss::scheme::{SecretKey, keygen};
 use libxmss::signer::{Keygen, Signer};
 use libxmss::sponge::Sponge;
+use libxmss::vrf;
 
 /// Whether `secret` is in the memory of `value` before and after it is dropped.
 fn before_and_after<T>(value: T, secret: &[u8; 32]) -> (bool, bool) {
@@ -47,6 +48,14 @@ fn seeds_do_not_outlive_their_keys() {
         let keygen = Keygen::new(&seed, 0, Vec::new()).unwrap();
         assert_eq!(before_and_after(keygen, &x), (true, false));
     }
+    let vrf_keygen = || {
+        let mut keygen = vrf::Keygen::new(&seed, 0, 1, Vec::new()).unwrap();
+        keygen.advance(2, 1);
+        keygen
+    };
+    assert_eq!(before_and_after(vrf_keygen(), &seed), (true, false));
+    let key = vrf_keygen().finish().unwrap();
+    assert_eq!(before_and_after(key, &seed), (true, false));
 }
 
 /// The unsafe code of a small key, for Miri: every engine it can run, and what dropping does.
@@ -58,4 +67,9 @@ fn a_small_key() {
         keygen.finish(0).unwrap().0,
         libxmss::scheme::keygen(&[5; 32], 0).unwrap().0
     );
+    let mut keygen = vrf::Keygen::new(&[5; 32], 1, 2, Vec::new()).unwrap();
+    keygen.advance(2, 2);
+    let mut key = keygen.finish().unwrap();
+    let proof = key.prove(2).unwrap();
+    assert!(vrf::verify(&key.root(), 2, &proof));
 }

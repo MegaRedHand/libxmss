@@ -8,7 +8,6 @@ use std::hint::black_box;
 use std::time::Instant;
 
 const SEED: [u8; 32] = [3; 32];
-#[cfg(not(feature = "libxmss"))]
 const SLOT: u32 = 12345;
 
 /// Prints the best time of `runs`, for each of the `n` things that one run does.
@@ -71,7 +70,6 @@ fn operations<K, S, P>(
     (public, signed)
 }
 
-#[cfg(not(feature = "libxmss"))]
 fn vrf_slots() -> u32 {
     if small() { 1 << 16 } else { 1 << 22 }
 }
@@ -105,6 +103,31 @@ fn main() {
         .collect();
     best("verification, in batches of 64", 300, 64, || {
         verify_batch(black_box(&claims))
+    });
+
+    use libxmss::vrf;
+    let key = |slots: u32| {
+        let mut keygen = vrf::Keygen::new(black_box(&SEED), 0, slots - 1, Vec::new()).unwrap();
+        keygen.advance(usize::MAX, threads);
+        keygen.finish().unwrap()
+    };
+    let slots = vrf_slots();
+    best("VRF key generation, a slot", 5, slots, || key(slots));
+    let mut key = key(1 << 20);
+    best("VRF proof, of 2^20 slots", 100, 1, || {
+        key.prove(black_box(SLOT)).unwrap()
+    });
+    let (root, proof) = (key.root(), key.prove(SLOT).unwrap());
+    best("VRF verification", 5000, 1, || {
+        assert!(vrf::verify(
+            black_box(&root),
+            SLOT.into(),
+            black_box(&proof)
+        ))
+    });
+    let claims = [vrf::Claim::new(&root, SLOT.into(), &proof).unwrap(); 64];
+    best("VRF verification, in batches of 64", 300, 64, || {
+        vrf::verify_batch(black_box(&claims))
     });
 }
 

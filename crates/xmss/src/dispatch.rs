@@ -8,6 +8,7 @@ use crate::kernels::neon;
 use crate::kernels::{avx2, avx512};
 use crate::lanes;
 pub use crate::lanes::{Claim, Counter, Tree, digest_block, hash_of, level_start};
+use crate::vrf_lanes::{self, Value};
 use crate::wots::{Digits, VALUES_LEN};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,6 +140,68 @@ impl Engine {
             Kind::Avx2 => unsafe { avx2::verify(claims) },
             #[cfg(target_arch = "x86_64")]
             Kind::Avx512 => unsafe { avx512::verify(claims) },
+        }
+    }
+
+    /// [`vrf_lanes::roots`], of `self.width()` batches.
+    pub fn vrf_roots(self, seed: &Seed, first: u64) -> [Value; 8] {
+        match self.0 {
+            Kind::Scalar => vrf_lanes::roots::<u64>(seed, first),
+            #[cfg(target_arch = "aarch64")]
+            Kind::Neon => unsafe { neon::vrf_roots(seed, first) },
+            #[cfg(target_arch = "x86_64")]
+            Kind::Avx2 => unsafe { avx2::vrf_roots(seed, first) },
+            #[cfg(target_arch = "x86_64")]
+            Kind::Avx512 => unsafe { avx512::vrf_roots(seed, first) },
+        }
+    }
+
+    /// [`vrf_lanes::leaf_run`]
+    pub fn vrf_leaves(
+        self,
+        seed: &Seed,
+        batch: u64,
+        skip: usize,
+        count: usize,
+        wanted: usize,
+    ) -> (Value, Vec<Value>) {
+        match self.0 {
+            Kind::Scalar => vrf_lanes::leaf_run::<u64, u64>(seed, batch, skip, count, wanted),
+            #[cfg(target_arch = "aarch64")]
+            Kind::Neon => unsafe { neon::vrf_leaves(seed, batch, skip, count, wanted) },
+            #[cfg(target_arch = "x86_64")]
+            Kind::Avx2 => unsafe { avx2::vrf_leaves(seed, batch, skip, count, wanted) },
+            #[cfg(target_arch = "x86_64")]
+            Kind::Avx512 => unsafe { avx512::vrf_leaves(seed, batch, skip, count, wanted) },
+        }
+    }
+
+    /// [`vrf_lanes::pairs`]
+    pub fn vrf_pairs(self, below: &[Value]) -> Vec<Value> {
+        match self.0 {
+            Kind::Scalar => vrf_lanes::pairs::<u64>(below),
+            #[cfg(target_arch = "aarch64")]
+            Kind::Neon => unsafe { neon::vrf_pairs(below) },
+            #[cfg(target_arch = "x86_64")]
+            Kind::Avx2 => unsafe { avx2::vrf_pairs(below) },
+            #[cfg(target_arch = "x86_64")]
+            Kind::Avx512 => unsafe { avx512::vrf_pairs(below) },
+        }
+    }
+
+    /// [`vrf_lanes::verify`], of `1..=self.width()` claims. Any other number of them is refused.
+    pub fn vrf_verify(self, claims: &[vrf_lanes::Claim]) -> [bool; 8] {
+        if claims.is_empty() || self.width() < claims.len() {
+            return [false; 8];
+        }
+        match self.0 {
+            Kind::Scalar => vrf_lanes::verify::<u64>(claims),
+            #[cfg(target_arch = "aarch64")]
+            Kind::Neon => unsafe { neon::vrf_verify(claims) },
+            #[cfg(target_arch = "x86_64")]
+            Kind::Avx2 => unsafe { avx2::vrf_verify(claims) },
+            #[cfg(target_arch = "x86_64")]
+            Kind::Avx512 => unsafe { avx512::vrf_verify(claims) },
         }
     }
 }

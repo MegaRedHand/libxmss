@@ -5,6 +5,7 @@ use core::arch::x86_64::*;
 use super::Lane;
 use crate::hash::{Hash, Seed};
 use crate::lanes::{self, Claim, Counter, Tree};
+use crate::vrf_lanes::{self, Value};
 use crate::wots::{Digits, VALUES_LEN};
 
 impl Lane for __m256i {

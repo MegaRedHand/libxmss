@@ -8,8 +8,8 @@ public import Libxmss.Code.Types
 * `wipe` and `wipe_stack` overwrite secrets with zeros. Only the `drop` functions call them, which the
   model of the other functions leaves out: no theorem is about them.
 * `Engine::detect` returns some dispatch. Nothing is assumed about which.
-* `parallel::search` and `parallel::roots` are left without a definition. The theorems about several
-  threads assume what these two return, in their statement.
+* `parallel::search`, `parallel::roots` and `parallel::vrf_nodes` are left without a definition. The theorems
+  about several threads assume what they return, in their statement.
 -/
 
 @[expose] public section
@@ -197,6 +197,12 @@ opaque parallel.search
   :
   dispatch.Engine → Std.Usize → Array Std.U64 17#usize → lanes.Counter →
     Std.U64 → Result Std.U64
+
+/-- [libxmss::parallel::vrf_nodes] -/
+opaque parallel.vrf_nodes
+  :
+  dispatch.Engine → Std.Usize → vrf.Tree → Std.U32 → Std.U64 →
+    Std.U64 → Result (alloc.vec.Vec (Array Std.U8 40#usize))
 
 /-- [libxmss::wipe::wipe] -/
 def wipe.wipe (_secret : Array Std.U8 32#usize) : Result (Array Std.U8 32#usize) :=

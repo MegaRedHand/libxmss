@@ -30,13 +30,13 @@ check-model` fails if it is not what the Rust gives.
 - **`Engine::detect`** returns some engine. The theorems hold for each engine, so they assume nothing
   about which. That the CPU has its instructions is a matter of `dispatch.rs`, which is small.
 - **`wipe`** returns zeros, and **`wipe_stack`** does nothing. No theorem depends on them.
-- **`parallel::search` and `parallel::roots`** have no definition. See below.
+- **`parallel::search`, `parallel::roots` and `parallel::vrf_nodes`** have no definition. See below.
 
 ## Assumed by a theorem
 
-`ParallelSearch` and `ParallelRoots` say that the two functions of `parallel.rs` return what one thread
-would. They are hypotheses, written in the statements, and only for more than one thread: with one
-thread nothing is assumed. The file has 90 lines, and the tests compare it with one thread, also where
+`ParallelSearch`, `ParallelRoots` and `Vrf.ParallelNodes` say that the three functions of `parallel.rs` return
+what one thread would. They are hypotheses, written in the statements, and only for more than one thread: with one
+thread nothing is assumed. The file has 113 lines, and the tests compare it with one thread, also where
 the system starts none.
 
 ## The specification of leanVRF

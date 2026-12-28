@@ -63,7 +63,7 @@ def core.core_arch.x86.__m512i.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [libxmss::dispatch::{libxmss::dispatch::Engine}::width]:
-    Source: 'crates/xmss/src/dispatch.rs', lines 75:4-85:5
+    Source: 'crates/xmss/src/dispatch.rs', lines 76:4-86:5
     Visibility: public -/
 def dispatch.Engine.width (self : dispatch.Engine) : Result Std.Usize := do
   match self with
@@ -217,7 +217,7 @@ def lanes.low_half
   kernelsLaneInst.shr t 32#u32
 
 /-- [libxmss::kernels::round]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 85:0-192:1 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 115:0-222:1 -/
 def kernels.round
   {S : Type _} (LaneInst : kernels.Lane S) (a : Array S 25#usize)
   (c : Array S 5#usize) (rc : Std.U64) (out : Array S 25#usize) :
@@ -358,7 +358,7 @@ def kernels.round
   ok (Array.make 5#usize [ c03, c13, c23, c33, c43 ], out25)
 
 /-- [libxmss::kernels::parities]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 69:0-77:1 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 99:0-107:1 -/
 def kernels.parities
   {S : Type _} (LaneInst : kernels.Lane S) (a : Array S 25#usize) :
   Result (Array S 5#usize)
@@ -416,7 +416,7 @@ def keccak.RC : Array Std.U64 24#usize :=
     ]
 
 /-- [libxmss::kernels::rounds]: loop 0:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 201:4-205:5 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 231:4-235:5 -/
 @[rust_loop]
 def kernels.rounds_loop
   {S : Type _} (LaneInst : kernels.Lane S) (count : Std.Usize)
@@ -437,7 +437,7 @@ def kernels.rounds_loop
 partial_fixpoint
 
 /-- [libxmss::kernels::rounds]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 196:0-207:1 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 226:0-237:1 -/
 def kernels.rounds
   {S : Type _} (LaneInst : kernels.Lane S) (state : Array S 25#usize)
   (count : Std.Usize) :
@@ -447,11 +447,11 @@ def kernels.rounds
   kernels.rounds_loop LaneInst count state state c 0#usize
 
 /-- [libxmss::kernels::permute_first]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 218:0-237:1
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 248:0-269:1
     Visibility: public -/
 def kernels.permute_first
   {S : Type _} (LaneInst : kernels.Lane S) (state : Array S 25#usize) :
-  Result (Array S 3#usize)
+  Result (Array S 5#usize)
   := do
   let (b, c) ← kernels.rounds LaneInst state 22#usize
   let i ← Array.index_usize keccak.RC 22#usize
@@ -482,7 +482,9 @@ def kernels.permute_first
   let t12 ← LaneInst.xor t10 t11
   let t13 ← LaneInst.chi b11 b2 b3
   let t14 ← LaneInst.chi b2 b3 b4
-  ok (Array.make 3#usize [ t12, t13, t14 ])
+  let t15 ← LaneInst.chi b3 b4 b0
+  let t16 ← LaneInst.chi b4 b0 b11
+  ok (Array.make 5#usize [ t12, t13, t14, t15, t16 ])
 
 /-- [libxmss::lanes::hash]:
     Source: 'crates/xmss/src/lanes.rs', lines 68:0-71:1 -/
@@ -729,7 +731,7 @@ def lanes.absorb
   lanes.absorb_loop kernelsLaneInst message block a 0#usize
 
 /-- [libxmss::kernels::permute]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 211:0-214:1
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 241:0-244:1
     Visibility: public -/
 def kernels.permute
   {S : Type _} (LaneInst : kernels.Lane S) (state : Array S 25#usize) :
@@ -1253,7 +1255,7 @@ def lanes.subtree
   lanes.subtree_loop kernelsLaneInst first height tree1 p1 1#u32
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::chi]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 288:4-290:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 320:4-322:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.chi
   (a : Std.U64) (b : Std.U64) (c : Std.U64) : Result Std.U64 := do
@@ -1262,7 +1264,7 @@ def U64.Insts.LibxmssKernelsLane.chi
   ok (a ^^^ i1)
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::xor_rotate]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 283:4-285:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 315:4-317:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.xor_rotate
   (L : Std.I32) (R : Std.I32) (a : Std.U64) (b : Std.U64) :
@@ -1273,7 +1275,7 @@ def U64.Insts.LibxmssKernelsLane.xor_rotate
   ok (core.num.U64.rotate_left i i1)
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::xor_rotated]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 278:4-280:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 310:4-312:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.xor_rotated
   (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
@@ -1281,7 +1283,7 @@ def U64.Insts.LibxmssKernelsLane.xor_rotated
   ok (a ^^^ i)
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::xor3]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 273:4-275:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 305:4-307:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.xor3
   (a : Std.U64) (b : Std.U64) (c : Std.U64) : Result Std.U64 := do
@@ -1289,54 +1291,54 @@ def U64.Insts.LibxmssKernelsLane.xor3
   ok (i ^^^ c)
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::xor]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 268:4-270:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 300:4-302:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.xor
   (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
   ok (a ^^^ b)
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::shr]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 263:4-265:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 295:4-297:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.shr
   (a : Std.U64) (n : Std.U32) : Result Std.U64 := do
   a >>> n
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::shl]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 258:4-260:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 290:4-292:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.shl
   (a : Std.U64) (n : Std.U32) : Result Std.U64 := do
   a <<< n
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::get]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 253:4-255:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 285:4-287:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.get
   (self : Std.U64) (_k : Std.Usize) : Result Std.U64 := do
   ok self
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::load]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 248:4-250:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 280:4-282:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.load
   (x : Slice Std.U64) («at» : Std.Usize) : Result Std.U64 := do
   Slice.index_usize x «at»
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::splat]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 243:4-245:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 275:4-277:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.splat (x : Std.U64) : Result Std.U64 := do
   ok x
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::WIDTH]
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 240:4-240:27
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 272:4-272:27
     Visibility: public -/
 @[global_simps, irreducible]
 def U64.Insts.LibxmssKernelsLane.WIDTH : Std.Usize := 1#usize
 
 /-- Trait implementation: [libxmss::kernels::{impl libxmss::kernels::Lane for u64}]
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 239:0-291:1 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 271:0-323:1 -/
 @[reducible]
 def U64.Insts.LibxmssKernelsLane : kernels.Lane Std.U64 := {
   WIDTH := ok U64.Insts.LibxmssKernelsLane.WIDTH
@@ -1355,7 +1357,7 @@ def U64.Insts.LibxmssKernelsLane : kernels.Lane Std.U64 := {
 }
 
 /-- [libxmss::kernels::avx512::{impl libxmss::kernels::Lane for core::core_arch::x86::__m512i}::chi]:
-    Source: 'crates/xmss/src/kernels/avx512.rs', lines 75:4-77:5
+    Source: 'crates/xmss/src/kernels/avx512.rs', lines 76:4-78:5
     Visibility: public -/
 def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.chi
   (a : core.core_arch.x86.__m512i) (b : core.core_arch.x86.__m512i)
@@ -1365,7 +1367,7 @@ def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.chi
   core.core_arch.x86.avx512f._mm512_ternarylogic_epi64 210#i32 a b c
 
 /-- [libxmss::kernels::avx512::{impl libxmss::kernels::Lane for core::core_arch::x86::__m512i}::xor_rotate]:
-    Source: 'crates/xmss/src/kernels/avx512.rs', lines 70:4-72:5
+    Source: 'crates/xmss/src/kernels/avx512.rs', lines 71:4-73:5
     Visibility: public -/
 def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.xor_rotate
   (L : Std.I32) (R : Std.I32) (a : core.core_arch.x86.__m512i)
@@ -1376,7 +1378,7 @@ def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.xor_rotate
   core.core_arch.x86.avx512f._mm512_ror_epi64 R mi
 
 /-- [libxmss::kernels::avx512::{impl libxmss::kernels::Lane for core::core_arch::x86::__m512i}::xor_rotated]:
-    Source: 'crates/xmss/src/kernels/avx512.rs', lines 65:4-67:5
+    Source: 'crates/xmss/src/kernels/avx512.rs', lines 66:4-68:5
     Visibility: public -/
 def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.xor_rotated
   (a : core.core_arch.x86.__m512i) (b : core.core_arch.x86.__m512i) :
@@ -1386,7 +1388,7 @@ def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.xor_rotated
   core.core_arch.x86.avx512f._mm512_xor_si512 a mi
 
 /-- [libxmss::kernels::avx512::{impl libxmss::kernels::Lane for core::core_arch::x86::__m512i}::xor3]:
-    Source: 'crates/xmss/src/kernels/avx512.rs', lines 60:4-62:5
+    Source: 'crates/xmss/src/kernels/avx512.rs', lines 61:4-63:5
     Visibility: public -/
 def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.xor3
   (a : core.core_arch.x86.__m512i) (b : core.core_arch.x86.__m512i)
@@ -1396,7 +1398,7 @@ def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.xor3
   core.core_arch.x86.avx512f._mm512_ternarylogic_epi64 150#i32 a b c
 
 /-- [libxmss::kernels::avx512::{impl libxmss::kernels::Lane for core::core_arch::x86::__m512i}::xor]:
-    Source: 'crates/xmss/src/kernels/avx512.rs', lines 55:4-57:5
+    Source: 'crates/xmss/src/kernels/avx512.rs', lines 56:4-58:5
     Visibility: public -/
 def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.xor
   (a : core.core_arch.x86.__m512i) (b : core.core_arch.x86.__m512i) :
@@ -1405,7 +1407,7 @@ def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.xor
   core.core_arch.x86.avx512f._mm512_xor_si512 a b
 
 /-- [libxmss::kernels::avx512::{impl libxmss::kernels::Lane for core::core_arch::x86::__m512i}::shr]:
-    Source: 'crates/xmss/src/kernels/avx512.rs', lines 50:4-52:5
+    Source: 'crates/xmss/src/kernels/avx512.rs', lines 51:4-53:5
     Visibility: public -/
 def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.shr
   (a : core.core_arch.x86.__m512i) (n : Std.U32) :
@@ -1416,7 +1418,7 @@ def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.shr
   core.core_arch.x86.avx512f._mm512_srl_epi64 a mi
 
 /-- [libxmss::kernels::avx512::{impl libxmss::kernels::Lane for core::core_arch::x86::__m512i}::shl]:
-    Source: 'crates/xmss/src/kernels/avx512.rs', lines 45:4-47:5
+    Source: 'crates/xmss/src/kernels/avx512.rs', lines 46:4-48:5
     Visibility: public -/
 def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.shl
   (a : core.core_arch.x86.__m512i) (n : Std.U32) :
@@ -1427,7 +1429,7 @@ def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.shl
   core.core_arch.x86.avx512f._mm512_sll_epi64 a mi
 
 /-- [libxmss::kernels::avx2::{impl libxmss::kernels::Lane for core::core_arch::x86::__m256i}::get]:
-    Source: 'crates/xmss/src/kernels/avx2.rs', lines 31:4-40:5
+    Source: 'crates/xmss/src/kernels/avx2.rs', lines 32:4-41:5
     Visibility: public -/
 def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.get
   (self : core.core_arch.x86.__m256i) (k : Std.Usize) : Result Std.U64 := do
@@ -1440,7 +1442,7 @@ def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.get
   ok (IScalar.hcast .U64 i)
 
 /-- [libxmss::kernels::avx512::{impl libxmss::kernels::Lane for core::core_arch::x86::__m512i}::get]:
-    Source: 'crates/xmss/src/kernels/avx512.rs', lines 35:4-42:5
+    Source: 'crates/xmss/src/kernels/avx512.rs', lines 36:4-43:5
     Visibility: public -/
 def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.get
   (self : core.core_arch.x86.__m512i) (k : Std.Usize) : Result Std.U64 := do
@@ -1452,7 +1454,7 @@ def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.get
   core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.get half i
 
 /-- [libxmss::kernels::avx512::{impl libxmss::kernels::Lane for core::core_arch::x86::__m512i}::load]:
-    Source: 'crates/xmss/src/kernels/avx512.rs', lines 19:4-32:5
+    Source: 'crates/xmss/src/kernels/avx512.rs', lines 20:4-33:5
     Visibility: public -/
 def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.load
   (x : Slice Std.U64) («at» : Std.Usize) :
@@ -1484,7 +1486,7 @@ def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.load
   core.core_arch.x86.avx512f._mm512_set_epi64 i2 i5 i8 i11 i14 i17 i20 i22
 
 /-- [libxmss::kernels::avx512::{impl libxmss::kernels::Lane for core::core_arch::x86::__m512i}::splat]:
-    Source: 'crates/xmss/src/kernels/avx512.rs', lines 14:4-16:5
+    Source: 'crates/xmss/src/kernels/avx512.rs', lines 15:4-17:5
     Visibility: public -/
 def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.splat
   (x : Std.U64) : Result core.core_arch.x86.__m512i := do
@@ -1492,14 +1494,14 @@ def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.splat
   core.core_arch.x86.avx512f._mm512_set1_epi64 i
 
 /-- [libxmss::kernels::avx512::{impl libxmss::kernels::Lane for core::core_arch::x86::__m512i}::WIDTH]
-    Source: 'crates/xmss/src/kernels/avx512.rs', lines 11:4-11:27
+    Source: 'crates/xmss/src/kernels/avx512.rs', lines 12:4-12:27
     Visibility: public -/
 @[global_simps, irreducible]
 def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane.WIDTH : Std.Usize :=
   8#usize
 
 /-- Trait implementation: [libxmss::kernels::avx512::{impl libxmss::kernels::Lane for core::core_arch::x86::__m512i}]
-    Source: 'crates/xmss/src/kernels/avx512.rs', lines 10:0-78:1 -/
+    Source: 'crates/xmss/src/kernels/avx512.rs', lines 11:0-79:1 -/
 @[reducible]
 def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane : kernels.Lane
   core.core_arch.x86.__m512i := {
@@ -1520,7 +1522,7 @@ def core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane : kernels.Lane
 }
 
 /-- [libxmss::kernels::avx512::subtree]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 13:8-15:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 80:0-80:42 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 13:8-15:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 81:0-81:42 -/
 def kernels.avx512.subtree
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (first : Std.U32)
   (height : Std.U32) (tree : Array (Array Std.U64 3#usize) 2048#usize) :
@@ -1530,7 +1532,7 @@ def kernels.avx512.subtree
     first height tree
 
 /-- [libxmss::kernels::avx2::{impl libxmss::kernels::Lane for core::core_arch::x86::__m256i}::xor]:
-    Source: 'crates/xmss/src/kernels/avx2.rs', lines 53:4-55:5
+    Source: 'crates/xmss/src/kernels/avx2.rs', lines 54:4-56:5
     Visibility: public -/
 def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.xor
   (a : core.core_arch.x86.__m256i) (b : core.core_arch.x86.__m256i) :
@@ -1539,7 +1541,7 @@ def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.xor
   core.core_arch.x86.avx2._mm256_xor_si256 a b
 
 /-- [libxmss::kernels::avx2::{impl libxmss::kernels::Lane for core::core_arch::x86::__m256i}::chi]:
-    Source: 'crates/xmss/src/kernels/avx2.rs', lines 76:4-78:5
+    Source: 'crates/xmss/src/kernels/avx2.rs', lines 77:4-79:5
     Visibility: public -/
 def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.chi
   (a : core.core_arch.x86.__m256i) (b : core.core_arch.x86.__m256i)
@@ -1550,7 +1552,7 @@ def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.chi
   core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.xor a mi
 
 /-- [libxmss::kernels::avx2::{impl libxmss::kernels::Lane for core::core_arch::x86::__m256i}::xor_rotate]:
-    Source: 'crates/xmss/src/kernels/avx2.rs', lines 68:4-73:5
+    Source: 'crates/xmss/src/kernels/avx2.rs', lines 69:4-74:5
     Visibility: public -/
 def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.xor_rotate
   (L : Std.I32) (R : Std.I32) (a : core.core_arch.x86.__m256i)
@@ -1563,7 +1565,7 @@ def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.xor_rotate
   core.core_arch.x86.avx2._mm256_or_si256 mi mi1
 
 /-- [libxmss::kernels::avx2::{impl libxmss::kernels::Lane for core::core_arch::x86::__m256i}::xor3]:
-    Source: 'crates/xmss/src/kernels/avx2.rs', lines 58:4-60:5
+    Source: 'crates/xmss/src/kernels/avx2.rs', lines 59:4-61:5
     Visibility: public -/
 def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.xor3
   (a : core.core_arch.x86.__m256i) (b : core.core_arch.x86.__m256i)
@@ -1574,7 +1576,7 @@ def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.xor3
   core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.xor mi c
 
 /-- [libxmss::kernels::avx2::{impl libxmss::kernels::Lane for core::core_arch::x86::__m256i}::xor_rotated]:
-    Source: 'crates/xmss/src/kernels/avx2.rs', lines 63:4-65:5
+    Source: 'crates/xmss/src/kernels/avx2.rs', lines 64:4-66:5
     Visibility: public -/
 def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.xor_rotated
   (a : core.core_arch.x86.__m256i) (b : core.core_arch.x86.__m256i) :
@@ -1585,7 +1587,7 @@ def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.xor_rotated
   core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.xor3 a mi mi1
 
 /-- [libxmss::kernels::avx2::{impl libxmss::kernels::Lane for core::core_arch::x86::__m256i}::shr]:
-    Source: 'crates/xmss/src/kernels/avx2.rs', lines 48:4-50:5
+    Source: 'crates/xmss/src/kernels/avx2.rs', lines 49:4-51:5
     Visibility: public -/
 def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.shr
   (a : core.core_arch.x86.__m256i) (n : Std.U32) :
@@ -1596,7 +1598,7 @@ def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.shr
   core.core_arch.x86.avx2._mm256_srl_epi64 a mi
 
 /-- [libxmss::kernels::avx2::{impl libxmss::kernels::Lane for core::core_arch::x86::__m256i}::shl]:
-    Source: 'crates/xmss/src/kernels/avx2.rs', lines 43:4-45:5
+    Source: 'crates/xmss/src/kernels/avx2.rs', lines 44:4-46:5
     Visibility: public -/
 def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.shl
   (a : core.core_arch.x86.__m256i) (n : Std.U32) :
@@ -1607,7 +1609,7 @@ def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.shl
   core.core_arch.x86.avx2._mm256_sll_epi64 a mi
 
 /-- [libxmss::kernels::avx2::{impl libxmss::kernels::Lane for core::core_arch::x86::__m256i}::load]:
-    Source: 'crates/xmss/src/kernels/avx2.rs', lines 19:4-28:5
+    Source: 'crates/xmss/src/kernels/avx2.rs', lines 20:4-29:5
     Visibility: public -/
 def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.load
   (x : Slice Std.U64) («at» : Std.Usize) :
@@ -1627,7 +1629,7 @@ def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.load
   core.core_arch.x86.avx._mm256_set_epi64x i2 i5 i8 i10
 
 /-- [libxmss::kernels::avx2::{impl libxmss::kernels::Lane for core::core_arch::x86::__m256i}::splat]:
-    Source: 'crates/xmss/src/kernels/avx2.rs', lines 14:4-16:5
+    Source: 'crates/xmss/src/kernels/avx2.rs', lines 15:4-17:5
     Visibility: public -/
 def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.splat
   (x : Std.U64) : Result core.core_arch.x86.__m256i := do
@@ -1635,14 +1637,14 @@ def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.splat
   core.core_arch.x86.avx._mm256_set1_epi64x i
 
 /-- [libxmss::kernels::avx2::{impl libxmss::kernels::Lane for core::core_arch::x86::__m256i}::WIDTH]
-    Source: 'crates/xmss/src/kernels/avx2.rs', lines 11:4-11:27
+    Source: 'crates/xmss/src/kernels/avx2.rs', lines 12:4-12:27
     Visibility: public -/
 @[global_simps, irreducible]
 def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane.WIDTH : Std.Usize :=
   4#usize
 
 /-- Trait implementation: [libxmss::kernels::avx2::{impl libxmss::kernels::Lane for core::core_arch::x86::__m256i}]
-    Source: 'crates/xmss/src/kernels/avx2.rs', lines 10:0-79:1 -/
+    Source: 'crates/xmss/src/kernels/avx2.rs', lines 11:0-80:1 -/
 @[reducible]
 def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane : kernels.Lane
   core.core_arch.x86.__m256i := {
@@ -1663,7 +1665,7 @@ def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane : kernels.Lane
 }
 
 /-- [libxmss::kernels::avx2::subtree]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 13:8-15:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 82:0-82:45 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 13:8-15:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 83:0-83:45 -/
 def kernels.avx2.subtree
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (first : Std.U32)
   (height : Std.U32) (tree : Array (Array Std.U64 3#usize) 2048#usize) :
@@ -1673,7 +1675,7 @@ def kernels.avx2.subtree
     first height tree
 
 /-- [libxmss::dispatch::{libxmss::dispatch::Engine}::subtree]:
-    Source: 'crates/xmss/src/dispatch.rs', lines 91:4-101:5
+    Source: 'crates/xmss/src/dispatch.rs', lines 92:4-102:5
     Visibility: public -/
 def dispatch.Engine.subtree
   (self : dispatch.Engine) (p : Array Std.U8 20#usize)
@@ -1916,7 +1918,7 @@ def lanes.search
   else ok «to»
 
 /-- [libxmss::kernels::avx512::search]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 18:8-20:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 80:0-80:42 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 48:8-50:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 81:0-81:42 -/
 def kernels.avx512.search
   (block : Array Std.U64 17#usize) (r : lanes.Counter) («from» : Std.U64)
   («to» : Std.U64) :
@@ -1926,7 +1928,7 @@ def kernels.avx512.search
     «from» «to»
 
 /-- [libxmss::kernels::avx2::search]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 18:8-20:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 82:0-82:45 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 48:8-50:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 83:0-83:45 -/
 def kernels.avx2.search
   (block : Array Std.U64 17#usize) (r : lanes.Counter) («from» : Std.U64)
   («to» : Std.U64) :
@@ -1936,7 +1938,7 @@ def kernels.avx2.search
     «from» «to»
 
 /-- [libxmss::dispatch::{libxmss::dispatch::Engine}::search]:
-    Source: 'crates/xmss/src/dispatch.rs', lines 104:4-114:5
+    Source: 'crates/xmss/src/dispatch.rs', lines 105:4-115:5
     Visibility: public -/
 def dispatch.Engine.search
   (self : dispatch.Engine) (block : Array Std.U64 17#usize) (r : lanes.Counter)
@@ -2270,7 +2272,7 @@ def lanes.open
   lanes.open_loop1 c out 0#usize
 
 /-- [libxmss::kernels::avx512::open]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 23:8-25:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 80:0-80:42 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 53:8-55:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 81:0-81:42 -/
 def kernels.avx512.open
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (e : Std.U32)
   (x : Array Std.U8 80#usize) :
@@ -2279,7 +2281,7 @@ def kernels.avx512.open
   lanes.open core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane p seed e x
 
 /-- [libxmss::kernels::avx2::open]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 23:8-25:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 82:0-82:45 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 53:8-55:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 83:0-83:45 -/
 def kernels.avx2.open
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (e : Std.U32)
   (x : Array Std.U8 80#usize) :
@@ -2288,7 +2290,7 @@ def kernels.avx2.open
   lanes.open core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane p seed e x
 
 /-- [libxmss::dispatch::{libxmss::dispatch::Engine}::open]:
-    Source: 'crates/xmss/src/dispatch.rs', lines 117:4-127:5
+    Source: 'crates/xmss/src/dispatch.rs', lines 118:4-128:5
     Visibility: public -/
 def dispatch.Engine.open
   (self : dispatch.Engine) (p : Array Std.U8 20#usize)
@@ -2803,21 +2805,21 @@ def lanes.verify
   lanes.verify_loop1 claims count valid1 roots 0#usize
 
 /-- [libxmss::kernels::avx512::verify]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 28:8-30:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 80:0-80:42 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 58:8-60:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 81:0-81:42 -/
 def kernels.avx512.verify
   (claims : Slice lanes.Claim) : Result (Array Bool 8#usize) := do
   lanes.verify core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane
     core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane claims
 
 /-- [libxmss::kernels::avx2::verify]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 28:8-30:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 82:0-82:45 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 58:8-60:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 83:0-83:45 -/
 def kernels.avx2.verify
   (claims : Slice lanes.Claim) : Result (Array Bool 8#usize) := do
   lanes.verify core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane
     U64.Insts.LibxmssKernelsLane claims
 
 /-- [libxmss::dispatch::{libxmss::dispatch::Engine}::verify]:
-    Source: 'crates/xmss/src/dispatch.rs', lines 130:4-143:5
+    Source: 'crates/xmss/src/dispatch.rs', lines 131:4-144:5
     Visibility: public -/
 def dispatch.Engine.verify
   (self : dispatch.Engine) (claims : Slice lanes.Claim) :
@@ -2838,6 +2840,999 @@ def dispatch.Engine.verify
           claims
       | dispatch.Kind.Avx2 => kernels.avx2.verify claims
       | dispatch.Kind.Avx512 => kernels.avx512.verify claims
+
+/-- [libxmss::vrf_lanes::RATE_WORDS]
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 17:0-17:29 -/
+@[global_simps, irreducible] def vrf_lanes.RATE_WORDS : Std.Usize := 17#usize
+
+/-- [libxmss::vrf_lanes::next]: loop 0:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 158:4-166:5 -/
+@[rust_loop]
+def vrf_lanes.next_loop
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (secrets : vrf_lanes.Secrets S) (out : Array S 5#usize) (i : Std.Usize) :
+  Result ((Array S 5#usize) × (vrf_lanes.Secrets S))
+  := do
+  if i < 5#usize
+  then
+    let (a, i1) ←
+      if secrets.at = vrf_lanes.RATE_WORDS
+      then
+        do
+        let a1 ← kernels.permute kernelsLaneInst secrets.state
+        ok (a1, 0#usize)
+      else ok (secrets.state, secrets.at)
+    let t ← Array.index_usize a i1
+    let a1 ← Array.update out i t
+    let i2 ← i1 + 1#usize
+    let i3 ← i + 1#usize
+    vrf_lanes.next_loop kernelsLaneInst { state := a, «at» := i2 } a1 i3
+  else ok (out, secrets)
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::next]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 155:0-168:1 -/
+def vrf_lanes.next
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (secrets : vrf_lanes.Secrets S) :
+  Result ((Array S 5#usize) × (vrf_lanes.Secrets S))
+  := do
+  let t ← kernelsLaneInst.splat 0#u64
+  let out := Array.repeat 5#usize t
+  vrf_lanes.next_loop kernelsLaneInst secrets out 0#usize
+
+/-- [libxmss::vrf_lanes::LAST]
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 20:0-20:29 -/
+@[global_simps, irreducible]
+def vrf_lanes.LAST : Result Std.U64 := 128#u64 <<< 56#i32
+
+/-- [libxmss::vrf_lanes::FIRST]
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 19:0-19:24 -/
+@[global_simps, irreducible] def vrf_lanes.FIRST : Std.U64 := 31#u64
+
+/-- [libxmss::vrf_lanes::secrets]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 137:0-151:1 -/
+def vrf_lanes.secrets
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (seed : Array Std.U64 4#usize) (batches : S) :
+  Result (vrf_lanes.Secrets S)
+  := do
+  let t ← kernelsLaneInst.splat 0#u64
+  let a := Array.repeat 25#usize t
+  let i ←
+    lift (core.num.U64.from_le_bytes
+      (Array.make 8#usize [
+        86#u8, 82#u8, 70#u8, 95#u8, 83#u8, 69#u8, 67#u8, 82#u8
+        ]))
+  let t1 ← kernelsLaneInst.splat i
+  let a1 ← Array.update a 0#usize t1
+  let i1 ←
+    lift (core.num.U16.from_le_bytes (Array.make 2#usize [ 69#u8, 84#u8 ]))
+  let i2 ← lift (UScalar.cast .U64 i1)
+  let i3 ← Array.index_usize seed 0#usize
+  let i4 ← i3 <<< 16#i32
+  let i5 ← lift (i2 ||| i4)
+  let t2 ← kernelsLaneInst.splat i5
+  let a2 ← Array.update a1 1#usize t2
+  let i6 ← i3 >>> 48#i32
+  let i7 ← Array.index_usize seed 1#usize
+  let i8 ← i7 <<< 16#i32
+  let i9 ← lift (i6 ||| i8)
+  let t3 ← kernelsLaneInst.splat i9
+  let a3 ← Array.update a2 2#usize t3
+  let i10 ← i7 >>> 48#i32
+  let i11 ← Array.index_usize seed 2#usize
+  let i12 ← i11 <<< 16#i32
+  let i13 ← lift (i10 ||| i12)
+  let t4 ← kernelsLaneInst.splat i13
+  let a4 ← Array.update a3 3#usize t4
+  let i14 ← i11 >>> 48#i32
+  let i15 ← Array.index_usize seed 3#usize
+  let i16 ← i15 <<< 16#i32
+  let i17 ← lift (i14 ||| i16)
+  let t5 ← kernelsLaneInst.splat i17
+  let a5 ← Array.update a4 4#usize t5
+  let i18 ← i15 >>> 48#i32
+  let t6 ← kernelsLaneInst.splat i18
+  let t7 ← kernelsLaneInst.shl batches 16#u32
+  let t8 ← kernelsLaneInst.xor t6 t7
+  let a6 ← Array.update a5 5#usize t8
+  let t9 ← kernelsLaneInst.shr batches 48#u32
+  let i19 ← vrf_lanes.FIRST <<< 16#i32
+  let t10 ← kernelsLaneInst.splat i19
+  let t11 ← kernelsLaneInst.xor t9 t10
+  let a7 ← Array.update a6 6#usize t11
+  let i20 ← vrf_lanes.LAST
+  let t12 ← kernelsLaneInst.splat i20
+  let a8 ← Array.update a7 16#usize t12
+  ok { state := a8, «at» := vrf_lanes.RATE_WORDS }
+
+/-- [libxmss::vrf_lanes::nodes]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 111:0-126:1 -/
+def vrf_lanes.nodes
+  {S : Type _} (kernelsLaneInst : kernels.Lane S) (left : Array S 5#usize)
+  (right : Array S 5#usize) :
+  Result (Array S 5#usize)
+  := do
+  let t ← kernelsLaneInst.splat 0#u64
+  let a := Array.repeat 25#usize t
+  let t1 ← Array.index_usize left 0#usize
+  let a1 ← Array.update a 0#usize t1
+  let t2 ← Array.index_usize left 1#usize
+  let a2 ← Array.update a1 1#usize t2
+  let t3 ← Array.index_usize left 2#usize
+  let a3 ← Array.update a2 2#usize t3
+  let t4 ← Array.index_usize left 3#usize
+  let a4 ← Array.update a3 3#usize t4
+  let t5 ← Array.index_usize left 4#usize
+  let a5 ← Array.update a4 4#usize t5
+  let t6 ← Array.index_usize right 0#usize
+  let a6 ← Array.update a5 5#usize t6
+  let t7 ← Array.index_usize right 1#usize
+  let a7 ← Array.update a6 6#usize t7
+  let t8 ← Array.index_usize right 2#usize
+  let a8 ← Array.update a7 7#usize t8
+  let t9 ← Array.index_usize right 3#usize
+  let a9 ← Array.update a8 8#usize t9
+  let t10 ← Array.index_usize right 4#usize
+  let a10 ← Array.update a9 9#usize t10
+  let t11 ← kernelsLaneInst.splat vrf_lanes.FIRST
+  let a11 ← Array.update a10 10#usize t11
+  let i ← vrf_lanes.LAST
+  let t12 ← kernelsLaneInst.splat i
+  let a12 ← Array.update a11 16#usize t12
+  kernels.permute_first kernelsLaneInst a12
+
+/-- [libxmss::vrf_lanes::leaves]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 95:0-107:1 -/
+def vrf_lanes.leaves
+  {S : Type _} (kernelsLaneInst : kernels.Lane S) (secret : Array S 5#usize)
+  (slots : S) :
+  Result (Array S 5#usize)
+  := do
+  let t ← kernelsLaneInst.splat 0#u64
+  let a := Array.repeat 25#usize t
+  let i ←
+    lift (core.num.U64.from_le_bytes
+      (Array.make 8#usize [
+        86#u8, 82#u8, 70#u8, 95#u8, 76#u8, 69#u8, 65#u8, 70#u8
+        ]))
+  let t1 ← kernelsLaneInst.splat i
+  let a1 ← Array.update a 0#usize t1
+  let t2 ← Array.index_usize secret 0#usize
+  let a2 ← Array.update a1 1#usize t2
+  let t3 ← Array.index_usize secret 1#usize
+  let a3 ← Array.update a2 2#usize t3
+  let t4 ← Array.index_usize secret 2#usize
+  let a4 ← Array.update a3 3#usize t4
+  let t5 ← Array.index_usize secret 3#usize
+  let a5 ← Array.update a4 4#usize t5
+  let t6 ← Array.index_usize secret 4#usize
+  let a6 ← Array.update a5 5#usize t6
+  let a7 ← Array.update a6 6#usize slots
+  let t7 ← kernelsLaneInst.splat vrf_lanes.FIRST
+  let a8 ← Array.update a7 7#usize t7
+  let i1 ← vrf_lanes.LAST
+  let t8 ← kernelsLaneInst.splat i1
+  let a9 ← Array.update a8 16#usize t8
+  kernels.permute_first kernelsLaneInst a9
+
+/-- [libxmss::vrf_lanes::consecutive]: loop 0:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 86:4-89:5 -/
+@[rust_loop]
+def vrf_lanes.consecutive_loop
+  {S : Type _} (kernelsLaneInst : kernels.Lane S) (first : Std.U64)
+  (x : Array Std.U64 8#usize) (k : Std.Usize) :
+  Result (Array Std.U64 8#usize)
+  := do
+  let i ← kernelsLaneInst.WIDTH
+  if k < i
+  then
+    let i1 ← lift (UScalar.cast .U64 k)
+    let i2 ← first + i1
+    let a ← Array.update x k i2
+    let k1 ← k + 1#usize
+    vrf_lanes.consecutive_loop kernelsLaneInst first a k1
+  else ok x
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::consecutive]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 83:0-91:1 -/
+def vrf_lanes.consecutive
+  {S : Type _} (kernelsLaneInst : kernels.Lane S) (first : Std.U64) :
+  Result S
+  := do
+  let x := Array.repeat 8#usize 0#u64
+  let x1 ← vrf_lanes.consecutive_loop kernelsLaneInst first x 0#usize
+  let s ← lift (Array.to_slice x1)
+  kernelsLaneInst.load s 0#usize
+
+/-- [libxmss::vrf_lanes::lane]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 53:0-61:1 -/
+def vrf_lanes.lane
+  {S : Type _} (kernelsLaneInst : kernels.Lane S) (v : Array S 5#usize)
+  (k : Std.Usize) :
+  Result (Array Std.U64 5#usize)
+  := do
+  let t ← Array.index_usize v 0#usize
+  let i ← kernelsLaneInst.get t k
+  let t1 ← Array.index_usize v 1#usize
+  let i1 ← kernelsLaneInst.get t1 k
+  let t2 ← Array.index_usize v 2#usize
+  let i2 ← kernelsLaneInst.get t2 k
+  let t3 ← Array.index_usize v 3#usize
+  let i3 ← kernelsLaneInst.get t3 k
+  let t4 ← Array.index_usize v 4#usize
+  let i4 ← kernelsLaneInst.get t4 k
+  ok (Array.make 5#usize [ i, i1, i2, i3, i4 ])
+
+/-- [libxmss::vrf_lanes::value_of]: loop 0:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 45:4-48:5 -/
+@[rust_loop]
+def vrf_lanes.value_of_loop
+  (x : Array Std.U64 5#usize) (out : Array Std.U8 40#usize) (i : Std.Usize) :
+  Result (Array Std.U8 40#usize)
+  := do
+  if i < 5#usize
+  then
+    let i1 ← 8#usize * i
+    let i2 ← i1 + 8#usize
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) out
+        { start := i1, «end» := i2 }
+    let i3 ← Array.index_usize x i
+    let a ← lift (core.num.U64.to_le_bytes i3)
+    let s1 ← lift (Array.to_slice a)
+    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+    let i4 ← i + 1#usize
+    let out1 := index_mut_back s2
+    vrf_lanes.value_of_loop x out1 i4
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::value_of]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 42:0-50:1 -/
+def vrf_lanes.value_of
+  (x : Array Std.U64 5#usize) : Result (Array Std.U8 40#usize) := do
+  let out := Array.repeat 40#usize 0#u8
+  vrf_lanes.value_of_loop x out 0#usize
+
+/-- [libxmss::vrf_lanes::BATCH]
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 13:0-13:30
+    Visibility: public -/
+@[global_simps, irreducible] def vrf_lanes.BATCH : Std.Usize := 1024#usize
+
+/-- [libxmss::vrf_lanes::BATCH_LOG]
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 12:0-12:30
+    Visibility: public -/
+@[global_simps, irreducible] def vrf_lanes.BATCH_LOG : Std.U32 := 10#u32
+
+/-- [libxmss::vrf_lanes::roots]: loop 1:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 185:8-188:9
+    Visibility: public -/
+@[rust_loop]
+def vrf_lanes.roots_loop0_loop0
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (stack : Array (Array S 5#usize) 11#usize) (j : Std.Usize)
+  (v : Array S 5#usize) (z : Std.Usize) :
+  Result ((Array S 5#usize) × Std.Usize)
+  := do
+  let i ← j >>> z
+  let i1 ← lift (i &&& 1#usize)
+  if i1 = 1#usize
+  then
+    let a ← Array.index_usize stack z
+    let v1 ← vrf_lanes.nodes kernelsLaneInst a v
+    let z1 ← z + 1#usize
+    vrf_lanes.roots_loop0_loop0 kernelsLaneInst stack j v1 z1
+  else ok (v, z)
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::roots]: loop 0:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 181:4-191:5
+    Visibility: public -/
+@[rust_loop]
+def vrf_lanes.roots_loop0
+  {S : Type _} (kernelsLaneInst : kernels.Lane S) (base : S)
+  (secrets : vrf_lanes.Secrets S) (stack : Array (Array S 5#usize) 11#usize)
+  (j : Std.Usize) :
+  Result (Array (Array S 5#usize) 11#usize)
+  := do
+  if j < vrf_lanes.BATCH
+  then
+    let (secret, secrets1) ← vrf_lanes.next kernelsLaneInst secrets
+    let i ← lift (UScalar.cast .U64 j)
+    let t ← kernelsLaneInst.splat i
+    let t1 ← kernelsLaneInst.xor base t
+    let v ← vrf_lanes.leaves kernelsLaneInst secret t1
+    let (v1, z) ←
+      vrf_lanes.roots_loop0_loop0 kernelsLaneInst stack j v 0#usize
+    let a ← Array.update stack z v1
+    let j1 ← j + 1#usize
+    vrf_lanes.roots_loop0 kernelsLaneInst base secrets1 a j1
+  else ok stack
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::roots]: loop 2:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 194:4-197:5
+    Visibility: public -/
+@[rust_loop]
+def vrf_lanes.roots_loop1
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (stack : Array (Array S 5#usize) 11#usize)
+  (out : Array (Array Std.U8 40#usize) 8#usize) (k : Std.Usize) :
+  Result (Array (Array Std.U8 40#usize) 8#usize)
+  := do
+  let i ← kernelsLaneInst.WIDTH
+  if k < i
+  then
+    let i1 ← lift (UScalar.cast .Usize vrf_lanes.BATCH_LOG)
+    let a ← Array.index_usize stack i1
+    let a1 ← vrf_lanes.lane kernelsLaneInst a k
+    let a2 ← vrf_lanes.value_of a1
+    let a3 ← Array.update out k a2
+    let k1 ← k + 1#usize
+    vrf_lanes.roots_loop1 kernelsLaneInst stack a3 k1
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::roots]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 175:0-199:1
+    Visibility: public -/
+def vrf_lanes.roots
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (seed : Array Std.U8 32#usize) (first : Std.U64) :
+  Result (Array (Array Std.U8 40#usize) 8#usize)
+  := do
+  let batches ← vrf_lanes.consecutive kernelsLaneInst first
+  let base ← kernelsLaneInst.shl batches vrf_lanes.BATCH_LOG
+  let a ← lanes.seed_words seed
+  let secrets ← vrf_lanes.secrets kernelsLaneInst a batches
+  let t ← kernelsLaneInst.splat 0#u64
+  let a1 := Array.repeat 5#usize t
+  let stack := Array.repeat 11#usize a1
+  let stack1 ←
+    vrf_lanes.roots_loop0 kernelsLaneInst base secrets stack 0#usize
+  let a2 := Array.repeat 40#usize 0#u8
+  let out := Array.repeat 8#usize a2
+  vrf_lanes.roots_loop1 kernelsLaneInst stack1 out 0#usize
+
+/-- [libxmss::kernels::avx512::vrf_roots]:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 18:8-20:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 81:0-81:42 -/
+def kernels.avx512.vrf_roots
+  (seed : Array Std.U8 32#usize) (first : Std.U64) :
+  Result (Array (Array Std.U8 40#usize) 8#usize)
+  := do
+  vrf_lanes.roots core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane seed
+    first
+
+/-- [libxmss::kernels::avx2::vrf_roots]:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 18:8-20:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 83:0-83:45 -/
+def kernels.avx2.vrf_roots
+  (seed : Array Std.U8 32#usize) (first : Std.U64) :
+  Result (Array (Array Std.U8 40#usize) 8#usize)
+  := do
+  vrf_lanes.roots core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane seed
+    first
+
+/-- [libxmss::dispatch::{libxmss::dispatch::Engine}::vrf_roots]:
+    Source: 'crates/xmss/src/dispatch.rs', lines 147:4-157:5
+    Visibility: public -/
+def dispatch.Engine.vrf_roots
+  (self : dispatch.Engine) (seed : Array Std.U8 32#usize) (first : Std.U64) :
+  Result (Array (Array Std.U8 40#usize) 8#usize)
+  := do
+  match self with
+  | dispatch.Kind.Scalar =>
+    vrf_lanes.roots U64.Insts.LibxmssKernelsLane seed first
+  | dispatch.Kind.Avx2 => kernels.avx2.vrf_roots seed first
+  | dispatch.Kind.Avx512 => kernels.avx512.vrf_roots seed first
+
+/-- [libxmss::vrf_lanes::append]: loop 0:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 239:4-242:5 -/
+@[rust_loop]
+def vrf_lanes.append_loop
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (out : alloc.vec.Vec (Array Std.U8 40#usize)) (v : Array S 5#usize)
+  (count : Std.Usize) (k : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 40#usize))
+  := do
+  let i ← kernelsLaneInst.WIDTH
+  if k < i
+  then
+    if k < count
+    then
+      let a ← vrf_lanes.lane kernelsLaneInst v k
+      let a1 ← vrf_lanes.value_of a
+      let out1 ← alloc.vec.Vec.push out a1
+      let k1 ← k + 1#usize
+      vrf_lanes.append_loop kernelsLaneInst out1 v count k1
+    else ok out
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::append]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 237:0-243:1 -/
+@[reducible]
+def vrf_lanes.append
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (out : alloc.vec.Vec (Array Std.U8 40#usize)) (v : Array S 5#usize)
+  (count : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 40#usize))
+  := do
+  vrf_lanes.append_loop kernelsLaneInst out v count 0#usize
+
+/-- [libxmss::vrf_lanes::load]: loop 1:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 71:8-74:9 -/
+@[rust_loop]
+def vrf_lanes.load_loop0_loop0
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (x : Array (Array Std.U64 5#usize) 8#usize) (i : Std.Usize)
+  (word : Array Std.U64 8#usize) (k : Std.Usize) :
+  Result (Array Std.U64 8#usize)
+  := do
+  let i1 ← kernelsLaneInst.WIDTH
+  if k < i1
+  then
+    let a ← Array.index_usize x k
+    let i2 ← Array.index_usize a i
+    let a1 ← Array.update word k i2
+    let k1 ← k + 1#usize
+    vrf_lanes.load_loop0_loop0 kernelsLaneInst x i a1 k1
+  else ok word
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::load]: loop 0:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 68:4-77:5 -/
+@[rust_loop]
+def vrf_lanes.load_loop0
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (x : Array (Array Std.U64 5#usize) 8#usize) (out : Array S 5#usize)
+  (i : Std.Usize) :
+  Result (Array S 5#usize)
+  := do
+  if i < 5#usize
+  then
+    let word := Array.repeat 8#usize 0#u64
+    let word1 ← vrf_lanes.load_loop0_loop0 kernelsLaneInst x i word 0#usize
+    let s ← lift (Array.to_slice word1)
+    let t ← kernelsLaneInst.load s 0#usize
+    let a ← Array.update out i t
+    let i1 ← i + 1#usize
+    vrf_lanes.load_loop0 kernelsLaneInst x a i1
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::load]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 65:0-79:1 -/
+def vrf_lanes.load
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (x : Array (Array Std.U64 5#usize) 8#usize) :
+  Result (Array S 5#usize)
+  := do
+  let t ← kernelsLaneInst.splat 0#u64
+  let out := Array.repeat 5#usize t
+  vrf_lanes.load_loop0 kernelsLaneInst x out 0#usize
+
+/-- [libxmss::vrf_lanes::leaf_run]: loop 0:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 214:4-217:5
+    Visibility: public -/
+@[rust_loop]
+def vrf_lanes.leaf_run_loop0
+  {T : Type _} (kernelsLaneInst : kernels.Lane T) (skip : Std.Usize)
+  (count : Std.Usize) (stream : vrf_lanes.Secrets T)
+  (own : Array (Array Std.U64 5#usize) 1024#usize) (j : Std.Usize) :
+  Result (Array (Array Std.U64 5#usize) 1024#usize)
+  := do
+  let i ← skip + count
+  if j < i
+  then
+    let (a, stream1) ← vrf_lanes.next kernelsLaneInst stream
+    let a1 ← vrf_lanes.lane kernelsLaneInst a 0#usize
+    let a2 ← Array.update own j a1
+    let j1 ← j + 1#usize
+    vrf_lanes.leaf_run_loop0 kernelsLaneInst skip count stream1 a2 j1
+  else ok own
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::leaf_run]: loop 2:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 224:8-227:9
+    Visibility: public -/
+@[rust_loop]
+def vrf_lanes.leaf_run_loop1_loop0
+  {S : Type _} (kernelsLaneInst : kernels.Lane S) (skip : Std.Usize)
+  (count : Std.Usize) (own : Array (Array Std.U64 5#usize) 1024#usize)
+  (j : Std.Usize) (x : Array (Array Std.U64 5#usize) 8#usize) (k : Std.Usize) :
+  Result (Array (Array Std.U64 5#usize) 8#usize)
+  := do
+  let i ← kernelsLaneInst.WIDTH
+  if k < i
+  then
+    let i1 ← count - j
+    if k < i1
+    then
+      let i2 ← skip + j
+      let i3 ← i2 + k
+      let a ← Array.index_usize own i3
+      let a1 ← Array.update x k a
+      let k1 ← k + 1#usize
+      vrf_lanes.leaf_run_loop1_loop0 kernelsLaneInst skip count own j a1 k1
+    else ok x
+  else ok x
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::leaf_run]: loop 1:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 221:4-231:5
+    Visibility: public -/
+@[rust_loop]
+def vrf_lanes.leaf_run_loop1
+  {S : Type _} (kernelsLaneInst : kernels.Lane S) (skip : Std.Usize)
+  (count : Std.Usize) (own : Array (Array Std.U64 5#usize) 1024#usize)
+  (first : Std.U64) (out : alloc.vec.Vec (Array Std.U8 40#usize))
+  (j : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 40#usize))
+  := do
+  if j < count
+  then
+    let a := Array.repeat 5#usize 0#u64
+    let x := Array.repeat 8#usize a
+    let x1 ←
+      vrf_lanes.leaf_run_loop1_loop0 kernelsLaneInst skip count own j x 0#usize
+    let a1 ← vrf_lanes.load kernelsLaneInst x1
+    let i ← lift (UScalar.cast .U64 j)
+    let i1 ← first + i
+    let t ← vrf_lanes.consecutive kernelsLaneInst i1
+    let v ← vrf_lanes.leaves kernelsLaneInst a1 t
+    let i2 ← count - j
+    let out1 ← vrf_lanes.append kernelsLaneInst out v i2
+    let i3 ← kernelsLaneInst.WIDTH
+    let j1 ← j + i3
+    vrf_lanes.leaf_run_loop1 kernelsLaneInst skip count own first out1 j1
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::leaf_run]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 204:0-233:1
+    Visibility: public -/
+def vrf_lanes.leaf_run
+  {S : Type _} {T : Type _} (kernelsLaneInst : kernels.Lane S)
+  (kernelsLaneInst1 : kernels.Lane T) (seed : Array Std.U8 32#usize)
+  (batch : Std.U64) (skip : Std.Usize) (count : Std.Usize) (wanted : Std.Usize)
+  :
+  Result ((Array Std.U8 40#usize) × (alloc.vec.Vec (Array Std.U8 40#usize)))
+  := do
+  let a ← lanes.seed_words seed
+  let t ← kernelsLaneInst1.splat batch
+  let stream ← vrf_lanes.secrets kernelsLaneInst1 a t
+  let a1 := Array.repeat 5#usize 0#u64
+  let own := Array.repeat 1024#usize a1
+  let own1 ←
+    vrf_lanes.leaf_run_loop0 kernelsLaneInst1 skip count stream own 0#usize
+  let i ← batch <<< vrf_lanes.BATCH_LOG
+  let i1 ← lift (UScalar.cast .U64 skip)
+  let first ← i + i1
+  let out ←
+    vrf_lanes.leaf_run_loop1 kernelsLaneInst skip count own1 first
+      (alloc.vec.Vec.new (Array Std.U8 40#usize)) 0#usize
+  let i2 ← skip + wanted
+  let a2 ← Array.index_usize own1 i2
+  let a3 ← vrf_lanes.value_of a2
+  ok (a3, out)
+
+/-- [libxmss::kernels::avx512::vrf_leaves]:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 23:8-31:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 81:0-81:42 -/
+def kernels.avx512.vrf_leaves
+  (seed : Array Std.U8 32#usize) (batch : Std.U64) (skip : Std.Usize)
+  (count : Std.Usize) (wanted : Std.Usize) :
+  Result ((Array Std.U8 40#usize) × (alloc.vec.Vec (Array Std.U8 40#usize)))
+  := do
+  vrf_lanes.leaf_run core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane
+    core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane seed batch skip count
+    wanted
+
+/-- [libxmss::kernels::avx2::vrf_leaves]:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 23:8-31:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 83:0-83:45 -/
+def kernels.avx2.vrf_leaves
+  (seed : Array Std.U8 32#usize) (batch : Std.U64) (skip : Std.Usize)
+  (count : Std.Usize) (wanted : Std.Usize) :
+  Result ((Array Std.U8 40#usize) × (alloc.vec.Vec (Array Std.U8 40#usize)))
+  := do
+  vrf_lanes.leaf_run core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane
+    U64.Insts.LibxmssKernelsLane seed batch skip count wanted
+
+/-- [libxmss::dispatch::{libxmss::dispatch::Engine}::vrf_leaves]:
+    Source: 'crates/xmss/src/dispatch.rs', lines 160:4-177:5
+    Visibility: public -/
+def dispatch.Engine.vrf_leaves
+  (self : dispatch.Engine) (seed : Array Std.U8 32#usize) (batch : Std.U64)
+  (skip : Std.Usize) (count : Std.Usize) (wanted : Std.Usize) :
+  Result ((Array Std.U8 40#usize) × (alloc.vec.Vec (Array Std.U8 40#usize)))
+  := do
+  match self with
+  | dispatch.Kind.Scalar =>
+    vrf_lanes.leaf_run U64.Insts.LibxmssKernelsLane
+      U64.Insts.LibxmssKernelsLane seed batch skip count wanted
+  | dispatch.Kind.Avx2 => kernels.avx2.vrf_leaves seed batch skip count wanted
+  | dispatch.Kind.Avx512 =>
+    kernels.avx512.vrf_leaves seed batch skip count wanted
+
+/-- [libxmss::vrf_lanes::words_of]: loop 0:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 25:4-38:5 -/
+@[rust_loop]
+def vrf_lanes.words_of_loop
+  (x : Array Std.U8 40#usize) (out : Array Std.U64 5#usize) (i : Std.Usize) :
+  Result (Array Std.U64 5#usize)
+  := do
+  if i < 5#usize
+  then
+    let «at» ← 8#usize * i
+    let i1 ← Array.index_usize x «at»
+    let i2 ← «at» + 1#usize
+    let i3 ← Array.index_usize x i2
+    let i4 ← «at» + 2#usize
+    let i5 ← Array.index_usize x i4
+    let i6 ← «at» + 3#usize
+    let i7 ← Array.index_usize x i6
+    let i8 ← «at» + 4#usize
+    let i9 ← Array.index_usize x i8
+    let i10 ← «at» + 5#usize
+    let i11 ← Array.index_usize x i10
+    let i12 ← «at» + 6#usize
+    let i13 ← Array.index_usize x i12
+    let i14 ← «at» + 7#usize
+    let i15 ← Array.index_usize x i14
+    let i16 ←
+      lift (core.num.U64.from_le_bytes
+        (Array.make 8#usize [ i1, i3, i5, i7, i9, i11, i13, i15 ]))
+    let a ← Array.update out i i16
+    let i17 ← i + 1#usize
+    vrf_lanes.words_of_loop x a i17
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::words_of]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 22:0-40:1 -/
+def vrf_lanes.words_of
+  (x : Array Std.U8 40#usize) : Result (Array Std.U64 5#usize) := do
+  let out := Array.repeat 5#usize 0#u64
+  vrf_lanes.words_of_loop x out 0#usize
+
+/-- [libxmss::vrf_lanes::gather]: loop 0:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 250:4-253:5 -/
+@[rust_loop]
+def vrf_lanes.gather_loop
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (below : Slice (Array Std.U8 40#usize)) («at» : Std.Usize)
+  (x : Array (Array Std.U64 5#usize) 8#usize) (k : Std.Usize) :
+  Result (Array (Array Std.U64 5#usize) 8#usize)
+  := do
+  let i ← kernelsLaneInst.WIDTH
+  if k < i
+  then
+    let i1 ← 2#usize * k
+    let i2 ← «at» + i1
+    let i3 := Slice.len below
+    if i2 < i3
+    then
+      let i4 ← «at» + i1
+      let a ← Slice.index_usize below i4
+      let a1 ← vrf_lanes.words_of a
+      let a2 ← Array.update x k a1
+      let k1 ← k + 1#usize
+      vrf_lanes.gather_loop kernelsLaneInst below «at» a2 k1
+    else ok x
+  else ok x
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::gather]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 247:0-255:1 -/
+def vrf_lanes.gather
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (below : Slice (Array Std.U8 40#usize)) («at» : Std.Usize) :
+  Result (Array S 5#usize)
+  := do
+  let a := Array.repeat 5#usize 0#u64
+  let x := Array.repeat 8#usize a
+  let x1 ← vrf_lanes.gather_loop kernelsLaneInst below «at» x 0#usize
+  vrf_lanes.load kernelsLaneInst x1
+
+/-- [libxmss::vrf_lanes::pairs]: loop 0:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 263:4-268:5
+    Visibility: public -/
+@[rust_loop]
+def vrf_lanes.pairs_loop
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (below : Slice (Array Std.U8 40#usize)) (count : Std.Usize)
+  (out : alloc.vec.Vec (Array Std.U8 40#usize)) (j : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 40#usize))
+  := do
+  if j < count
+  then
+    let i ← 2#usize * j
+    let left ← vrf_lanes.gather kernelsLaneInst below i
+    let i1 ← i + 1#usize
+    let right ← vrf_lanes.gather kernelsLaneInst below i1
+    let a ← vrf_lanes.nodes kernelsLaneInst left right
+    let i2 ← count - j
+    let out1 ← vrf_lanes.append kernelsLaneInst out a i2
+    let i3 ← kernelsLaneInst.WIDTH
+    let j1 ← j + i3
+    vrf_lanes.pairs_loop kernelsLaneInst below count out1 j1
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::pairs]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 259:0-270:1
+    Visibility: public -/
+def vrf_lanes.pairs
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (below : Slice (Array Std.U8 40#usize)) :
+  Result (alloc.vec.Vec (Array Std.U8 40#usize))
+  := do
+  let i := Slice.len below
+  let count ← i / 2#usize
+  vrf_lanes.pairs_loop kernelsLaneInst below count (alloc.vec.Vec.new (Array
+    Std.U8 40#usize)) 0#usize
+
+/-- [libxmss::kernels::avx512::vrf_pairs]:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 34:8-36:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 81:0-81:42 -/
+def kernels.avx512.vrf_pairs
+  (below : Slice (Array Std.U8 40#usize)) :
+  Result (alloc.vec.Vec (Array Std.U8 40#usize))
+  := do
+  vrf_lanes.pairs core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane below
+
+/-- [libxmss::kernels::avx2::vrf_pairs]:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 34:8-36:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 83:0-83:45 -/
+def kernels.avx2.vrf_pairs
+  (below : Slice (Array Std.U8 40#usize)) :
+  Result (alloc.vec.Vec (Array Std.U8 40#usize))
+  := do
+  vrf_lanes.pairs core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane below
+
+/-- [libxmss::dispatch::{libxmss::dispatch::Engine}::vrf_pairs]:
+    Source: 'crates/xmss/src/dispatch.rs', lines 180:4-190:5
+    Visibility: public -/
+def dispatch.Engine.vrf_pairs
+  (self : dispatch.Engine) (below : Slice (Array Std.U8 40#usize)) :
+  Result (alloc.vec.Vec (Array Std.U8 40#usize))
+  := do
+  match self with
+  | dispatch.Kind.Scalar => vrf_lanes.pairs U64.Insts.LibxmssKernelsLane below
+  | dispatch.Kind.Avx2 => kernels.avx2.vrf_pairs below
+  | dispatch.Kind.Avx512 => kernels.avx512.vrf_pairs below
+
+/-- [libxmss::vrf_lanes::claim_of]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 313:0-319:1 -/
+def vrf_lanes.claim_of
+  (claims : Slice vrf_lanes.Claim) (k : Std.Usize) :
+  Result vrf_lanes.Claim
+  := do
+  let i := Slice.len claims
+  if k < i
+  then Slice.index_usize claims k
+  else Slice.index_usize claims 0#usize
+
+/-- [libxmss::vrf_lanes::climb]: loop 0:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 327:4-336:5 -/
+@[rust_loop]
+def vrf_lanes.climb_loop0
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (claims : Slice vrf_lanes.Claim) (z : Std.Usize)
+  (sibling : Array (Array Std.U64 5#usize) 8#usize)
+  (keep : Array Std.U64 8#usize) (k : Std.Usize) :
+  Result ((Array (Array Std.U64 5#usize) 8#usize) × (Array Std.U64 8#usize))
+  := do
+  let i ← kernelsLaneInst.WIDTH
+  if k < i
+  then
+    let claim ← vrf_lanes.claim_of claims k
+    let i1 ← z + 1#usize
+    let a ← Array.index_usize claim.values i1
+    let a1 ← Array.update sibling k a
+    let i2 ← claim.slot >>> z
+    let i3 ← lift (i2 &&& 1#u64)
+    let i4 ← if i3 = 0#u64
+               then ok core.num.U64.MAX
+               else ok 0#u64
+    let a2 ← Array.update keep k i4
+    let k1 ← k + 1#usize
+    vrf_lanes.climb_loop0 kernelsLaneInst claims z a1 a2 k1
+  else ok (sibling, keep)
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::climb]: loop 1:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 342:4-348:5 -/
+@[rust_loop]
+def vrf_lanes.climb_loop1
+  {S : Type _} (kernelsLaneInst : kernels.Lane S) (v : Array S 5#usize)
+  (sibling : Array S 5#usize) (keep : S) (left : Array S 5#usize)
+  (right : Array S 5#usize) (i : Std.Usize) :
+  Result ((Array S 5#usize) × (Array S 5#usize))
+  := do
+  if i < 5#usize
+  then
+    let t ← Array.index_usize v i
+    let t1 ← Array.index_usize sibling i
+    let x ← kernelsLaneInst.xor t t1
+    let t2 ← kernelsLaneInst.chi t keep x
+    let a ← Array.update left i t2
+    let t3 ← kernelsLaneInst.chi t1 keep x
+    let a1 ← Array.update right i t3
+    let i1 ← i + 1#usize
+    vrf_lanes.climb_loop1 kernelsLaneInst v sibling keep a a1 i1
+  else ok (left, right)
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::climb]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 323:0-350:1 -/
+def vrf_lanes.climb
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (claims : Slice vrf_lanes.Claim) (z : Std.Usize) (v : Array S 5#usize) :
+  Result (Array S 5#usize)
+  := do
+  let a := Array.repeat 5#usize 0#u64
+  let sibling := Array.repeat 8#usize a
+  let keep := Array.repeat 8#usize 0#u64
+  let (sibling1, keep1) ←
+    vrf_lanes.climb_loop0 kernelsLaneInst claims z sibling keep 0#usize
+  let sibling2 ← vrf_lanes.load kernelsLaneInst sibling1
+  let s ← lift (Array.to_slice keep1)
+  let keep2 ← kernelsLaneInst.load s 0#usize
+  let (left, right) ←
+    vrf_lanes.climb_loop1 kernelsLaneInst v sibling2 keep2 v sibling2 0#usize
+  vrf_lanes.nodes kernelsLaneInst left right
+
+/-- [libxmss::vrf_lanes::verify]: loop 0:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 358:4-363:5
+    Visibility: public -/
+@[rust_loop]
+def vrf_lanes.verify_loop0
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (claims : Slice vrf_lanes.Claim)
+  (secret : Array (Array Std.U64 5#usize) 8#usize)
+  (slots : Array Std.U64 8#usize) (k : Std.Usize) :
+  Result ((Array (Array Std.U64 5#usize) 8#usize) × (Array Std.U64 8#usize))
+  := do
+  let i ← kernelsLaneInst.WIDTH
+  if k < i
+  then
+    let claim ← vrf_lanes.claim_of claims k
+    let a ← Array.index_usize claim.values 0#usize
+    let a1 ← Array.update secret k a
+    let a2 ← Array.update slots k claim.slot
+    let k1 ← k + 1#usize
+    vrf_lanes.verify_loop0 kernelsLaneInst claims a1 a2 k1
+  else ok (secret, slots)
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::verify]: loop 1:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 366:4-369:5
+    Visibility: public -/
+@[rust_loop]
+def vrf_lanes.verify_loop1
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (claims : Slice vrf_lanes.Claim) (v : Array S 5#usize) (z : Std.Usize) :
+  Result (Array S 5#usize)
+  := do
+  if z < 32#usize
+  then
+    let v1 ← vrf_lanes.climb kernelsLaneInst claims z v
+    let z1 ← z + 1#usize
+    vrf_lanes.verify_loop1 kernelsLaneInst claims v1 z1
+  else ok v
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::verify]: loop 2:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 372:4-377:5
+    Visibility: public -/
+@[rust_loop]
+def vrf_lanes.verify_loop2
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (claims : Slice vrf_lanes.Claim) (v : Array S 5#usize)
+  (out : Array Bool 8#usize) (k : Std.Usize) :
+  Result (Array Bool 8#usize)
+  := do
+  let i := Slice.len claims
+  if k < i
+  then
+    let x ← vrf_lanes.lane kernelsLaneInst v k
+    let c ← Slice.index_usize claims k
+    let i1 ← Array.index_usize x 0#usize
+    let i2 ← Array.index_usize c.root 0#usize
+    let b ←
+      if i1 = i2
+      then
+        do
+        let i3 ← Array.index_usize x 1#usize
+        let i4 ← Array.index_usize c.root 1#usize
+        if i3 = i4
+        then
+          let i5 ← Array.index_usize x 2#usize
+          let i6 ← Array.index_usize c.root 2#usize
+          if i5 = i6
+          then
+            let i7 ← Array.index_usize x 3#usize
+            let i8 ← Array.index_usize c.root 3#usize
+            if i7 = i8
+            then
+              let i9 ← Array.index_usize x 4#usize
+              let i10 ← Array.index_usize c.root 4#usize
+              ok (i9 = i10)
+            else ok false
+          else ok false
+        else ok false
+      else ok false
+    let a ← Array.update out k b
+    let k1 ← k + 1#usize
+    vrf_lanes.verify_loop2 kernelsLaneInst claims v a k1
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::verify]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 354:0-379:1
+    Visibility: public -/
+def vrf_lanes.verify
+  {S : Type _} (kernelsLaneInst : kernels.Lane S)
+  (claims : Slice vrf_lanes.Claim) :
+  Result (Array Bool 8#usize)
+  := do
+  let a := Array.repeat 5#usize 0#u64
+  let secret := Array.repeat 8#usize a
+  let slots := Array.repeat 8#usize 0#u64
+  let (secret1, slots1) ←
+    vrf_lanes.verify_loop0 kernelsLaneInst claims secret slots 0#usize
+  let a1 ← vrf_lanes.load kernelsLaneInst secret1
+  let s ← lift (Array.to_slice slots1)
+  let t ← kernelsLaneInst.load s 0#usize
+  let v ← vrf_lanes.leaves kernelsLaneInst a1 t
+  let v1 ← vrf_lanes.verify_loop1 kernelsLaneInst claims v 0#usize
+  let out := Array.repeat 8#usize false
+  vrf_lanes.verify_loop2 kernelsLaneInst claims v1 out 0#usize
+
+/-- [libxmss::kernels::avx512::vrf_verify]:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 39:8-45:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx512.rs', lines 81:0-81:42 -/
+def kernels.avx512.vrf_verify
+  (claims : Slice vrf_lanes.Claim) : Result (Array Bool 8#usize) := do
+  let i := Slice.len claims
+  if i = 1#usize
+  then
+    vrf_lanes.verify core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane claims
+  else
+    vrf_lanes.verify core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane claims
+
+/-- [libxmss::kernels::avx2::vrf_verify]:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 39:8-45:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 83:0-83:45 -/
+def kernels.avx2.vrf_verify
+  (claims : Slice vrf_lanes.Claim) : Result (Array Bool 8#usize) := do
+  let i := Slice.len claims
+  if i = 1#usize
+  then vrf_lanes.verify U64.Insts.LibxmssKernelsLane claims
+  else
+    vrf_lanes.verify core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane claims
+
+/-- [libxmss::dispatch::{libxmss::dispatch::Engine}::vrf_verify]:
+    Source: 'crates/xmss/src/dispatch.rs', lines 193:4-206:5
+    Visibility: public -/
+def dispatch.Engine.vrf_verify
+  (self : dispatch.Engine) (claims : Slice vrf_lanes.Claim) :
+  Result (Array Bool 8#usize)
+  := do
+  let b ← core.slice.Slice.is_empty claims
+  if b
+  then ok (Array.repeat 8#usize false)
+  else
+    let i ← dispatch.Engine.width self
+    let i1 := Slice.len claims
+    if i < i1
+    then ok (Array.repeat 8#usize false)
+    else
+      match self with
+      | dispatch.Kind.Scalar =>
+        vrf_lanes.verify U64.Insts.LibxmssKernelsLane claims
+      | dispatch.Kind.Avx2 => kernels.avx2.vrf_verify claims
+      | dispatch.Kind.Avx512 => kernels.avx512.vrf_verify claims
 
 /-- [libxmss::hash::MESSAGE_LEN]
     Source: 'crates/xmss/src/hash.rs', lines 8:0-8:34
@@ -3512,7 +4507,7 @@ def lanes.Claim.new
 @[global_simps, irreducible] def scheme.CACHED : Std.U32 := 10#u32
 
 /-- [libxmss::wipe::{impl core::ops::drop::Drop for libxmss::scheme::SecretKey}::drop]:
-    Source: 'crates/xmss/src/wipe.rs', lines 45:4-48:5
+    Source: 'crates/xmss/src/wipe.rs', lines 46:4-49:5
     Visibility: public -/
 def scheme.SecretKey.Insts.CoreOpsDropDrop.drop
   (self : scheme.SecretKey) : Result scheme.SecretKey := do
@@ -3920,7 +4915,7 @@ def scheme.assemble
   ok (public2, { seed, p, prf, root, b, upper })
 
 /-- [libxmss::wipe::{impl core::ops::drop::Drop for libxmss::wipe::WipeStack}::drop]:
-    Source: 'crates/xmss/src/wipe.rs', lines 29:4-31:5
+    Source: 'crates/xmss/src/wipe.rs', lines 30:4-32:5
     Visibility: public -/
 def wipe.WipeStack.Insts.CoreOpsDropDrop.drop
   (self : wipe.WipeStack) : Result wipe.WipeStack := do
@@ -4538,7 +5533,7 @@ def signer.verify_batch
   signer.verify_batch_loop claims engine width (alloc.vec.Vec.new Bool) 0#usize
 
 /-- [libxmss::wipe::{impl core::ops::drop::Drop for libxmss::signer::Keygen}::drop]:
-    Source: 'crates/xmss/src/wipe.rs', lines 52:4-55:5
+    Source: 'crates/xmss/src/wipe.rs', lines 53:4-56:5
     Visibility: public -/
 def signer.Keygen.Insts.CoreOpsDropDrop.drop
   (self : signer.Keygen) : Result signer.Keygen := do
@@ -5061,5 +6056,1031 @@ def signer.Signer.sign_again_at_used_leaf
     match o with
     | none => ok (core.result.Result.Err signer.Refused.NoRandomizer, self1)
     | some signature => ok (core.result.Result.Ok signature, self1)
+
+/-- [libxmss::vrf::HEIGHT]
+    Source: 'crates/xmss/src/vrf.rs', lines 20:0-20:27
+    Visibility: public -/
+@[global_simps, irreducible] def vrf.HEIGHT : Std.U32 := 32#u32
+
+/-- [libxmss::vrf_lanes::VALUE_LEN]
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 8:0-8:32
+    Visibility: public -/
+@[global_simps, irreducible] def vrf_lanes.VALUE_LEN : Std.Usize := 40#usize
+
+/-- [libxmss::vrf_lanes::value_at]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 285:0-289:1 -/
+def vrf_lanes.value_at
+  (x : Slice Std.U8) («at» : Std.Usize) :
+  Result (Array Std.U8 40#usize)
+  := do
+  let out := Array.repeat 40#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let i ← «at» + vrf_lanes.VALUE_LEN
+  let s1 ←
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) x { start := «at», «end» := i }
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  ok (to_slice_mut_back s2)
+
+/-- [libxmss::vrf_lanes::PROOF_LEN]
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 282:0-282:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def vrf_lanes.PROOF_LEN : Result Std.Usize := vrf_lanes.VALUE_LEN * 33#usize
+
+/-- [libxmss::vrf_lanes::{libxmss::vrf_lanes::Claim}::new]: loop 0:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 299:8-302:9
+    Visibility: public -/
+@[rust_loop]
+def vrf_lanes.Claim.new_loop
+  (proof : Slice Std.U8) (values : Array (Array Std.U64 5#usize) 33#usize)
+  (i : Std.Usize) :
+  Result (Array (Array Std.U64 5#usize) 33#usize)
+  := do
+  if i < 33#usize
+  then
+    let i1 ← vrf_lanes.VALUE_LEN * i
+    let a ← vrf_lanes.value_at proof i1
+    let a1 ← vrf_lanes.words_of a
+    let a2 ← Array.update values i a1
+    let i2 ← i + 1#usize
+    vrf_lanes.Claim.new_loop proof a2 i2
+  else ok values
+partial_fixpoint
+
+/-- [libxmss::vrf_lanes::{libxmss::vrf_lanes::Claim}::new]:
+    Source: 'crates/xmss/src/vrf_lanes.rs', lines 293:4-308:5
+    Visibility: public -/
+def vrf_lanes.Claim.new
+  (root : Slice Std.U8) (slot : Std.U64) (proof : Slice Std.U8) :
+  Result (Option vrf_lanes.Claim)
+  := do
+  let i := Slice.len root
+  if i != vrf_lanes.VALUE_LEN
+  then ok none
+  else
+    let i1 := Slice.len proof
+    let i2 ← vrf_lanes.PROOF_LEN
+    if i1 != i2
+    then ok none
+    else
+      let a := Array.repeat 5#usize 0#u64
+      let values := Array.repeat 33#usize a
+      let values1 ← vrf_lanes.Claim.new_loop proof values 0#usize
+      let a1 ← vrf_lanes.value_at root 0#usize
+      let a2 ← vrf_lanes.words_of a1
+      ok (some { root := a2, slot, values := values1 })
+
+/-- [libxmss::vrf::verify]:
+    Source: 'crates/xmss/src/vrf.rs', lines 26:0-31:1
+    Visibility: public -/
+def vrf.verify
+  (root : Slice Std.U8) (slot : Std.U64) (proof : Slice Std.U8) :
+  Result Bool
+  := do
+  let o ← vrf_lanes.Claim.new root slot proof
+  match o with
+  | none => ok false
+  | some claim =>
+    let e ← dispatch.Engine.detect
+    let s ← lift (Array.to_slice (Array.make 1#usize [ claim ]))
+    let a ← dispatch.Engine.vrf_verify e s
+    Array.index_usize a 0#usize
+
+/-- [libxmss::vrf::verify_batch]: loop 1:
+    Source: 'crates/xmss/src/vrf.rs', lines 47:8-50:9
+    Visibility: public -/
+@[rust_loop]
+def vrf.verify_batch_loop0_loop0
+  (out : alloc.vec.Vec Bool) (i : Std.Usize) («end» : Std.Usize)
+  (valid : Array Bool 8#usize) (k : Std.Usize) :
+  Result (alloc.vec.Vec Bool)
+  := do
+  let i1 ← «end» - i
+  if k < i1
+  then
+    let b ← Array.index_usize valid k
+    let out1 ← alloc.vec.Vec.push out b
+    let k1 ← k + 1#usize
+    vrf.verify_batch_loop0_loop0 out1 i «end» valid k1
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::vrf::verify_batch]: loop 0:
+    Source: 'crates/xmss/src/vrf.rs', lines 39:4-52:5
+    Visibility: public -/
+@[rust_loop]
+def vrf.verify_batch_loop0
+  (claims : Slice vrf_lanes.Claim) (engine : dispatch.Engine)
+  (width : Std.Usize) (out : alloc.vec.Vec Bool) (i : Std.Usize) :
+  Result (alloc.vec.Vec Bool)
+  := do
+  let i1 := Slice.len claims
+  if i < i1
+  then
+    let i2 := Slice.len claims
+    let i3 ← i2 - i
+    let «end» ← if i3 < width
+                    then ok (Slice.len claims)
+                    else i + width
+    let s ←
+      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+        vrf_lanes.Claim) claims { start := i, «end» }
+    let valid ← dispatch.Engine.vrf_verify engine s
+    let out1 ← vrf.verify_batch_loop0_loop0 out i «end» valid 0#usize
+    vrf.verify_batch_loop0 claims engine width out1 «end»
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::vrf::verify_batch]:
+    Source: 'crates/xmss/src/vrf.rs', lines 34:0-54:1
+    Visibility: public -/
+def vrf.verify_batch
+  (claims : Slice vrf_lanes.Claim) : Result (alloc.vec.Vec Bool) := do
+  let engine ← dispatch.Engine.detect
+  let width ← dispatch.Engine.width engine
+  vrf.verify_batch_loop0 claims engine width (alloc.vec.Vec.new Bool) 0#usize
+
+/-- [libxmss::wipe::{impl core::ops::drop::Drop for libxmss::vrf::Tree}::drop]:
+    Source: 'crates/xmss/src/wipe.rs', lines 60:4-62:5
+    Visibility: public -/
+def vrf.Tree.Insts.CoreOpsDropDrop.drop
+  (self : vrf.Tree) : Result vrf.Tree := do
+  let a ← wipe.wipe self.seed
+  ok { self with seed := a }
+
+/-- [libxmss::vrf::{libxmss::vrf::Run}::node]:
+    Source: 'crates/xmss/src/vrf.rs', lines 71:4-73:5 -/
+def vrf.Run.node
+  (self : vrf.Run) (index : Std.U64) : Result (Array Std.U8 40#usize) := do
+  let i ← index - self.start
+  let i1 ← lift (UScalar.cast .Usize i)
+  alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+    40#usize)) self.nodes i1
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::outside]:
+    Source: 'crates/xmss/src/vrf.rs', lines 78:4-80:5 -/
+def vrf.Tree.outside
+  (self : vrf.Tree) (z : Std.U32) (index : Std.U64) : Result Bool := do
+  let i ← lift (UScalar.cast .U64 self.last)
+  let i1 ← i >>> z
+  if index > i1
+  then ok true
+  else
+    let i2 ← lift (UScalar.cast .U64 self.first)
+    let i3 ← i2 >>> z
+    ok (index < i3)
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::inside]:
+    Source: 'crates/xmss/src/vrf.rs', lines 83:4-85:5 -/
+def vrf.Tree.inside
+  (self : vrf.Tree) (z : Std.U32) (index : Std.U64) : Result Bool := do
+  let i ← index <<< z
+  let i1 ← lift (UScalar.cast .U64 self.first)
+  if i >= i1
+  then
+    let i2 ← index + 1#u64
+    let i3 ← i2 <<< z
+    let i4 ← i3 - 1#u64
+    let i5 ← lift (UScalar.cast .U64 self.last)
+    ok (i4 <= i5)
+  else ok false
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::surrogate]:
+    Source: 'crates/xmss/src/vrf.rs', lines 88:4-95:5 -/
+def vrf.Tree.surrogate
+  (self : vrf.Tree) (z : Std.U32) (index : Std.U64) :
+  Result (Array Std.U8 40#usize)
+  := do
+  let s ← sponge.Sponge.new
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 13#usize [
+        86#u8, 82#u8, 70#u8, 95#u8, 83#u8, 85#u8, 82#u8, 82#u8, 79#u8, 71#u8,
+        65#u8, 84#u8, 69#u8
+        ]))
+  let s2 ← sponge.Sponge.absorb s s1
+  let s3 ← lift (Array.to_slice self.seed)
+  let s4 ← sponge.Sponge.absorb s2 s3
+  let a ← lift (core.num.U64.to_le_bytes index)
+  let s5 ← lift (Array.to_slice a)
+  let s6 ← sponge.Sponge.absorb s4 s5
+  let i ← lift (UScalar.cast .U8 z)
+  let s7 ← lift (Array.to_slice (Array.make 1#usize [ i ]))
+  let s8 ← sponge.Sponge.absorb s6 s7
+  sponge.Sponge.shake256 40#usize s8
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::prune]: loop 0:
+    Source: 'crates/xmss/src/vrf.rs', lines 100:8-106:9 -/
+@[rust_loop]
+def vrf.Tree.prune_loop
+  (self : vrf.Tree) (z : Std.U32) (run : vrf.Run) (i : Std.Usize) :
+  Result (Std.U64 × (alloc.vec.Vec (Array Std.U8 40#usize)))
+  := do
+  let i1 := alloc.vec.Vec.len run.nodes
+  if i < i1
+  then
+    let i2 ← lift (UScalar.cast .U64 i)
+    let index ← run.start + i2
+    let b ← vrf.Tree.outside self z index
+    let v ←
+      if b
+      then
+        do
+        let a ← vrf.Tree.surrogate self z index
+        let (_, index_mut_back) ←
+          alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Array
+            Std.U8 40#usize)) run.nodes i
+        ok (index_mut_back a)
+      else ok run.nodes
+    let i3 ← i + 1#usize
+    vrf.Tree.prune_loop self z { run with nodes := v } i3
+  else ok (run.start, run.nodes)
+partial_fixpoint
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::prune]:
+    Source: 'crates/xmss/src/vrf.rs', lines 98:4-108:5 -/
+def vrf.Tree.prune
+  (self : vrf.Tree) (z : Std.U32) (run : vrf.Run) : Result vrf.Run := do
+  let (i, v) ← vrf.Tree.prune_loop self z run 0#usize
+  ok { start := i, nodes := v }
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::above]:
+    Source: 'crates/xmss/src/vrf.rs', lines 111:4-117:5 -/
+def vrf.Tree.above
+  (self : vrf.Tree) (engine : dispatch.Engine) (z : Std.U32) (run : vrf.Run) :
+  Result vrf.Run
+  := do
+  let i ← run.start / 2#u64
+  let s := alloc.vec.Vec.deref run.nodes
+  let v ← dispatch.Engine.vrf_pairs engine s
+  let i1 ← z + 1#u32
+  vrf.Tree.prune self i1 { start := i, nodes := v }
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::climb]: loop 0:
+    Source: 'crates/xmss/src/vrf.rs', lines 135:8-139:9 -/
+@[rust_loop]
+def vrf.Tree.climb_loop
+  (self : vrf.Tree) (engine : dispatch.Engine) (z : Std.U32) (top : Std.U32)
+  (levels : alloc.vec.Vec vrf.Run) (i : Std.U32) :
+  Result (alloc.vec.Vec vrf.Run)
+  := do
+  if i < top
+  then
+    let i1 ← i - z
+    let i2 ← lift (UScalar.cast .Usize i1)
+    let r ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice vrf.Run)
+        levels i2
+    let above ← vrf.Tree.above self engine i r
+    let levels1 ← alloc.vec.Vec.push levels above
+    let i3 ← i + 1#u32
+    vrf.Tree.climb_loop self engine z top levels1 i3
+  else ok levels
+partial_fixpoint
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::climb]:
+    Source: 'crates/xmss/src/vrf.rs', lines 132:4-141:5 -/
+def vrf.Tree.climb
+  (self : vrf.Tree) (engine : dispatch.Engine) (run : vrf.Run) (z : Std.U32)
+  (top : Std.U32) :
+  Result (alloc.vec.Vec vrf.Run)
+  := do
+  let y ←
+    lift (Std.Array.to_slice (Array.make 1#usize [ run ] : Array vrf.Run
+      1#usize))
+  let ret := alloc.slice.Slice.into_vec y
+  vrf.Tree.climb_loop self engine z top ret z
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::leaves]:
+    Source: 'crates/xmss/src/vrf.rs', lines 122:4-129:5 -/
+def vrf.Tree.leaves
+  (self : vrf.Tree) (engine : dispatch.Engine) (top : Std.U32)
+  (index : Std.U64) (wanted : Std.Usize) :
+  Result ((Array Std.U8 40#usize) × (alloc.vec.Vec vrf.Run))
+  := do
+  let start ← index <<< top
+  let batch ← start >>> vrf_lanes.BATCH_LOG
+  let i ← batch <<< vrf_lanes.BATCH_LOG
+  let i1 ← start - i
+  let skip ← lift (UScalar.cast .Usize i1)
+  let i2 ← 1#usize <<< top
+  let (secret, nodes) ←
+    dispatch.Engine.vrf_leaves engine self.seed batch skip i2 wanted
+  let leaves ← vrf.Tree.prune self 0#u32 { start, nodes }
+  let v ← vrf.Tree.climb self engine leaves 0#u32 top
+  ok (secret, v)
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::batch_root]:
+    Source: 'crates/xmss/src/vrf.rs', lines 144:4-150:5 -/
+def vrf.Tree.batch_root
+  (self : vrf.Tree) (engine : dispatch.Engine) (batch : Std.U64) :
+  Result (Array Std.U8 40#usize)
+  := do
+  let b ← vrf.Tree.outside self vrf_lanes.BATCH_LOG batch
+  if b
+  then vrf.Tree.surrogate self vrf_lanes.BATCH_LOG batch
+  else
+    let (_, levels) ←
+      vrf.Tree.leaves self engine vrf_lanes.BATCH_LOG batch 0#usize
+    let i ← lift (UScalar.cast .Usize vrf_lanes.BATCH_LOG)
+    let r ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice vrf.Run)
+        levels i
+    vrf.Run.node r batch
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::batches]: loop 1:
+    Source: 'crates/xmss/src/vrf.rs', lines 162:16-166:17 -/
+@[rust_loop]
+def vrf.Tree.batches_loop0_loop0
+  (a : Array Std.U8 32#usize) (i : Std.U32) (i1 : Std.U32)
+  (engine : dispatch.Engine) («end» : Std.U64)
+  (nodes : alloc.vec.Vec (Array Std.U8 40#usize)) (batch : Std.U64)
+  (roots : Array (Array Std.U8 40#usize) 8#usize) (k : Std.Usize) :
+  Result ((alloc.vec.Vec (Array Std.U8 40#usize)) × Std.U64)
+  := do
+  let i2 ← dispatch.Engine.width engine
+  if k < i2
+  then
+    if batch < «end»
+    then
+      let b ←
+        vrf.Tree.inside { seed := a, first := i, last := i1 }
+          vrf_lanes.BATCH_LOG batch
+      if b
+      then
+        let a1 ← Array.index_usize roots k
+        let nodes1 ← alloc.vec.Vec.push nodes a1
+        let batch1 ← batch + 1#u64
+        let k1 ← k + 1#usize
+        vrf.Tree.batches_loop0_loop0 a i i1 engine «end» nodes1 batch1 roots
+          k1
+      else ok (nodes, batch)
+    else ok (nodes, batch)
+  else ok (nodes, batch)
+partial_fixpoint
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::batches]: loop 0:
+    Source: 'crates/xmss/src/vrf.rs', lines 158:8-171:9 -/
+@[rust_loop]
+def vrf.Tree.batches_loop0
+  (self : vrf.Tree) (engine : dispatch.Engine) («end» : Std.U64)
+  (nodes : alloc.vec.Vec (Array Std.U8 40#usize)) (batch : Std.U64) :
+  Result (vrf.Tree × (alloc.vec.Vec (Array Std.U8 40#usize)))
+  := do
+  if batch < «end»
+  then
+    let b ← vrf.Tree.inside self vrf_lanes.BATCH_LOG batch
+    if b
+    then
+      let roots ← dispatch.Engine.vrf_roots engine self.seed batch
+      let (nodes1, batch1) ←
+        vrf.Tree.batches_loop0_loop0 self.seed self.first self.last engine
+          «end» nodes batch roots 0#usize
+      vrf.Tree.batches_loop0 self engine «end» nodes1 batch1
+    else
+      let a ← vrf.Tree.batch_root self engine batch
+      let nodes1 ← alloc.vec.Vec.push nodes a
+      let batch1 ← batch + 1#u64
+      vrf.Tree.batches_loop0 self engine «end» nodes1 batch1
+  else ok (self, nodes)
+partial_fixpoint
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::batches]:
+    Source: 'crates/xmss/src/vrf.rs', lines 153:4-173:5 -/
+def vrf.Tree.batches
+  (self : vrf.Tree) (engine : dispatch.Engine) (top : Std.U32)
+  («from» : Std.U64) («to» : Std.U64) :
+  Result (alloc.vec.Vec vrf.Run)
+  := do
+  let i ← top - vrf_lanes.BATCH_LOG
+  let start ← «from» <<< i
+  let «end» ← «to» <<< i
+  let (self1, nodes) ←
+    vrf.Tree.batches_loop0 self engine «end» (alloc.vec.Vec.new (Array Std.U8
+      40#usize)) start
+  vrf.Tree.climb self1 engine { start, nodes } vrf_lanes.BATCH_LOG top
+
+/-- [libxmss::vrf::append]: loop 0:
+    Source: 'crates/xmss/src/vrf.rs', lines 501:4-504:5 -/
+@[rust_loop]
+def vrf.append_loop
+  (out : alloc.vec.Vec (Array Std.U8 40#usize))
+  (nodes : Slice (Array Std.U8 40#usize)) (i : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 40#usize))
+  := do
+  let i1 := Slice.len nodes
+  if i < i1
+  then
+    let a ← Slice.index_usize nodes i
+    let out1 ← alloc.vec.Vec.push out a
+    let i2 ← i + 1#usize
+    vrf.append_loop out1 nodes i2
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::vrf::append]:
+    Source: 'crates/xmss/src/vrf.rs', lines 499:0-505:1 -/
+@[reducible]
+def vrf.append
+  (out : alloc.vec.Vec (Array Std.U8 40#usize))
+  (nodes : Slice (Array Std.U8 40#usize)) :
+  Result (alloc.vec.Vec (Array Std.U8 40#usize))
+  := do
+  vrf.append_loop out nodes 0#usize
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::nodes]: loop 0:
+    Source: 'crates/xmss/src/vrf.rs', lines 181:12-185:13 -/
+@[rust_loop]
+def vrf.Tree.nodes_loop
+  (self : vrf.Tree) (engine : dispatch.Engine) (z : Std.U32) («to» : Std.U64)
+  (out : alloc.vec.Vec (Array Std.U8 40#usize)) (index : Std.U64) :
+  Result (alloc.vec.Vec (Array Std.U8 40#usize))
+  := do
+  if index < «to»
+  then
+    let (_, levels) ← vrf.Tree.leaves self engine z index 0#usize
+    let i ← lift (UScalar.cast .Usize z)
+    let r ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice vrf.Run)
+        levels i
+    let a ← vrf.Run.node r index
+    let out1 ← alloc.vec.Vec.push out a
+    let index1 ← index + 1#u64
+    vrf.Tree.nodes_loop self engine z «to» out1 index1
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::nodes]:
+    Source: 'crates/xmss/src/vrf.rs', lines 177:4-191:5 -/
+def vrf.Tree.nodes
+  (self : vrf.Tree) (engine : dispatch.Engine) (z : Std.U32)
+  («from» : Std.U64) («to» : Std.U64) :
+  Result (alloc.vec.Vec (Array Std.U8 40#usize))
+  := do
+  if z < vrf_lanes.BATCH_LOG
+  then
+    vrf.Tree.nodes_loop self engine z «to» (alloc.vec.Vec.new (Array Std.U8
+      40#usize)) «from»
+  else
+    let levels ← vrf.Tree.batches self engine z «from» «to»
+    let i ← z - vrf_lanes.BATCH_LOG
+    let i1 ← lift (UScalar.cast .Usize i)
+    let r ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice vrf.Run)
+        levels i1
+    let s := alloc.vec.Vec.deref r.nodes
+    vrf.append (alloc.vec.Vec.new (Array Std.U8 40#usize)) s
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::step]:
+    Source: 'crates/xmss/src/vrf.rs', lines 195:4-197:5 -/
+def vrf.Tree.step (z : Std.U32) : Result Std.U64 := do
+  let i ← 16#u32 - z
+  1#u64 <<< i
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::kept]: loop 0:
+    Source: 'crates/xmss/src/vrf.rs', lines 204:8-206:9 -/
+@[rust_loop]
+def vrf.Tree.kept_loop (slots : Std.U64) (z : Std.U32) : Result Std.U32 := do
+  let i ← 1#u64 <<< z
+  if i < slots
+  then let z1 ← z + 1#u32
+       vrf.Tree.kept_loop slots z1
+  else ok z
+partial_fixpoint
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::kept]:
+    Source: 'crates/xmss/src/vrf.rs', lines 201:4-208:5 -/
+def vrf.Tree.kept (self : vrf.Tree) : Result Std.U32 := do
+  let i ← self.last - self.first
+  let i1 ← lift (UScalar.cast .U64 i)
+  let slots ← i1 + 1#u64
+  let z ← vrf.Tree.kept_loop slots 0#u32
+  let i2 ← z / 2#u32
+  z - i2
+
+/-- [libxmss::vrf::{libxmss::vrf::Tree}::pad]:
+    Source: 'crates/xmss/src/vrf.rs', lines 211:4-223:5 -/
+def vrf.Tree.pad
+  (self : vrf.Tree) (z : Std.U32) (run : vrf.Run) : Result vrf.Run := do
+  let i ← lift (run.start &&& 1#u64)
+  let (nodes, start) ←
+    if i = 1#u64
+    then
+      do
+      let start1 ← run.start - 1#u64
+      let a ← vrf.Tree.surrogate self z start1
+      let nodes1 ←
+        alloc.vec.Vec.push (alloc.vec.Vec.new (Array Std.U8 40#usize)) a
+      ok (nodes1, start1)
+    else ok (alloc.vec.Vec.new (Array Std.U8 40#usize), run.start)
+  let s := alloc.vec.Vec.deref run.nodes
+  let nodes1 ← vrf.append nodes s
+  let i1 := alloc.vec.Vec.len nodes1
+  let i2 ← lift (i1 &&& 1#usize)
+  if i2 = 1#usize
+  then
+    let i3 := alloc.vec.Vec.len nodes1
+    let i4 ← lift (UScalar.cast .U64 i3)
+    let i5 ← start + i4
+    let a ← vrf.Tree.surrogate self z i5
+    let nodes2 ← alloc.vec.Vec.push nodes1 a
+    ok { start, nodes := nodes2 }
+  else ok { start, nodes := nodes1 }
+
+/-- [libxmss::vrf::same]: loop 0:
+    Source: 'crates/xmss/src/vrf.rs', lines 509:4-516:1 -/
+@[rust_loop]
+def vrf.same_loop
+  (a : Array Std.U8 40#usize) (b : Array Std.U8 40#usize) (i : Std.Usize) :
+  Result Bool
+  := do
+  if i < vrf_lanes.VALUE_LEN
+  then
+    let i1 ← Array.index_usize a i
+    let i2 ← Array.index_usize b i
+    if i1 != i2
+    then ok false
+    else let i3 ← i + 1#usize
+         vrf.same_loop a b i3
+  else ok true
+partial_fixpoint
+
+/-- [libxmss::vrf::same]:
+    Source: 'crates/xmss/src/vrf.rs', lines 507:0-516:1 -/
+@[reducible]
+def vrf.same
+  (a : Array Std.U8 40#usize) (b : Array Std.U8 40#usize) : Result Bool := do
+  vrf.same_loop a b 0#usize
+
+/-- [libxmss::vrf::{libxmss::vrf::Keygen}::start]:
+    Source: 'crates/xmss/src/vrf.rs', lines 248:4-275:5 -/
+def vrf.Keygen.start
+  (seed : Array Std.U8 32#usize) (first : Std.U32) (last : Std.U32)
+  (nodes : alloc.vec.Vec (Array Std.U8 40#usize)) :
+  Result (Option vrf.Keygen)
+  := do
+  if first > last
+  then ok none
+  else
+    let height ← vrf.Tree.kept { seed, first, last }
+    let i := alloc.vec.Vec.len nodes
+    let i1 ← last >>> height
+    let i2 ← first >>> height
+    let i3 ← i1 - i2
+    let i4 ← lift (UScalar.cast .Usize i3)
+    let i5 ← i4 + 1#usize
+    if i > i5
+    then ok none
+    else
+      let «at» ← lift (UScalar.cast .U64 i2)
+      let b ← alloc.vec.Vec.is_empty nodes
+      if b
+      then ok (some { tree := { seed, first, last }, height, nodes })
+      else
+        let e ← dispatch.Engine.detect
+        let i6 ← «at» + 1#u64
+        let v ← vrf.Tree.nodes { seed, first, last } e height «at» i6
+        let a ←
+          alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array
+            Std.U8 40#usize)) v 0#usize
+        let a1 ←
+          alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array
+            Std.U8 40#usize)) nodes 0#usize
+        let b1 ← vrf.same a a1
+        if b1
+        then ok (some { tree := { seed, first, last }, height, nodes })
+        else ok none
+
+/-- [libxmss::vrf::{libxmss::vrf::Keygen}::new]:
+    Source: 'crates/xmss/src/vrf.rs', lines 242:4-245:5
+    Visibility: public -/
+def vrf.Keygen.new
+  (seed : Array Std.U8 32#usize) (first : Std.U32) (last : Std.U32)
+  (nodes : alloc.vec.Vec (Array Std.U8 40#usize)) :
+  Result (Option vrf.Keygen)
+  := do
+  vrf.Keygen.start seed first last nodes
+
+/-- [libxmss::vrf::{libxmss::vrf::Keygen}::nodes]:
+    Source: 'crates/xmss/src/vrf.rs', lines 278:4-280:5
+    Visibility: public -/
+def vrf.Keygen.impl.nodes
+  (self : vrf.Keygen) : Result (Slice (Array Std.U8 40#usize)) := do
+  ok (alloc.vec.Vec.deref self.nodes)
+
+/-- [libxmss::vrf::{libxmss::vrf::Keygen}::left]:
+    Source: 'crates/xmss/src/vrf.rs', lines 283:4-289:5
+    Visibility: public -/
+def vrf.Keygen.left (self : vrf.Keygen) : Result Std.Usize := do
+  let first ← self.tree.first >>> self.height
+  let last ← self.tree.last >>> self.height
+  let i ← last - first
+  let i1 ← lift (UScalar.cast .Usize i)
+  let i2 ← i1 + 1#usize
+  let i3 := alloc.vec.Vec.len self.nodes
+  i2 - i3
+
+/-- [libxmss::vrf::{libxmss::vrf::Keygen}::advance]: loop 0:
+    Source: 'crates/xmss/src/vrf.rs', lines 301:12-306:13
+    Visibility: public -/
+@[rust_loop]
+def vrf.Keygen.advance_loop
+  (a : Array Std.U8 32#usize) (i : Std.U32) (i1 : Std.U32) (i2 : Std.U32)
+  (v : alloc.vec.Vec (Array Std.U8 40#usize)) («to» : Std.U64)
+  (engine : dispatch.Engine) (step : Std.U64) (index : Std.U64) :
+  Result (alloc.vec.Vec (Array Std.U8 40#usize))
+  := do
+  if index < «to»
+  then
+    let i3 ← «to» - index
+    let «end» ← if i3 < step
+                    then ok «to»
+                    else index + step
+    let nodes ←
+      vrf.Tree.nodes { seed := a, first := i, last := i1 } engine i2 index
+        «end»
+    let s := alloc.vec.Vec.deref nodes
+    let v1 ← vrf.append v s
+    vrf.Keygen.advance_loop a i i1 i2 v1 «to» engine step «end»
+  else ok v
+partial_fixpoint
+
+/-- [libxmss::vrf::{libxmss::vrf::Keygen}::advance]:
+    Source: 'crates/xmss/src/vrf.rs', lines 292:4-311:5
+    Visibility: public -/
+def vrf.Keygen.advance
+  (self : vrf.Keygen) (count : Std.Usize) (threads : Std.Usize) :
+  Result vrf.Keygen
+  := do
+  let i ← self.tree.first >>> self.height
+  let i1 ← lift (UScalar.cast .U64 i)
+  let i2 := alloc.vec.Vec.len self.nodes
+  let i3 ← lift (UScalar.cast .U64 i2)
+  let «from» ← i1 + i3
+  let left ← vrf.Keygen.left self
+  let count1 ← if count < left
+                 then ok count
+                 else ok left
+  let i4 ← lift (UScalar.cast .U64 count1)
+  let «to» ← «from» + i4
+  let engine ← dispatch.Engine.detect
+  if threads <= 1#usize
+  then
+    let step ← vrf.Tree.step self.height
+    let v ←
+      vrf.Keygen.advance_loop self.tree.seed self.tree.first self.tree.last
+        self.height self.nodes «to» engine step «from»
+    ok { self with nodes := v }
+  else
+    let nodes ←
+      parallel.vrf_nodes engine threads self.tree self.height «from» «to»
+    let s := alloc.vec.Vec.deref nodes
+    let v ← vrf.append self.nodes s
+    ok { self with nodes := v }
+
+/-- [libxmss::vrf::{libxmss::vrf::Key}::from_nodes]: loop 0:
+    Source: 'crates/xmss/src/vrf.rs', lines 358:8-363:9 -/
+@[rust_loop]
+def vrf.Key.from_nodes_loop
+  (a : Array Std.U8 32#usize) (i : Std.U32) (i1 : Std.U32)
+  (engine : dispatch.Engine) (run : vrf.Run) (upper : alloc.vec.Vec vrf.Run)
+  (z : Std.U32) :
+  Result (vrf.Run × (alloc.vec.Vec vrf.Run))
+  := do
+  if z < vrf.HEIGHT
+  then
+    let padded ← vrf.Tree.pad { seed := a, first := i, last := i1 } z run
+    let run1 ←
+      vrf.Tree.above { seed := a, first := i, last := i1 } engine z padded
+    let upper1 ← alloc.vec.Vec.push upper padded
+    let z1 ← z + 1#u32
+    vrf.Key.from_nodes_loop a i i1 engine run1 upper1 z1
+  else ok (run, upper)
+partial_fixpoint
+
+/-- [libxmss::vrf::{libxmss::vrf::Key}::from_nodes]:
+    Source: 'crates/xmss/src/vrf.rs', lines 352:4-373:5 -/
+def vrf.Key.from_nodes
+  (tree : vrf.Tree) (height : Std.U32)
+  (nodes : alloc.vec.Vec (Array Std.U8 40#usize)) :
+  Result vrf.Key
+  := do
+  let engine ← dispatch.Engine.detect
+  let i ← tree.first >>> height
+  let start ← lift (UScalar.cast .U64 i)
+  let (run, upper) ←
+    vrf.Key.from_nodes_loop tree.seed tree.first tree.last engine
+      { start, nodes } (alloc.vec.Vec.new vrf.Run) height
+  let upper1 ← alloc.vec.Vec.push upper run
+  ok
+    {
+      tree,
+      height,
+      upper := upper1,
+      near := (alloc.vec.Vec.new vrf.Run),
+      near_at := 0#u64,
+      engine
+    }
+
+/-- [libxmss::vrf::{libxmss::vrf::Keygen}::key]:
+    Source: 'crates/xmss/src/vrf.rs', lines 320:4-333:5 -/
+def vrf.Keygen.key
+  (self : vrf.Keygen) : Result ((Option vrf.Key) × vrf.Keygen) := do
+  let i ← vrf.Keygen.left self
+  if i > 0#usize
+  then ok (none, self)
+  else
+    let (nodes, v) :=
+      core.mem.replace self.nodes (alloc.vec.Vec.new (Array Std.U8 40#usize))
+    let k ← vrf.Key.from_nodes self.tree self.height nodes
+    ok (some k, { self with nodes := v })
+
+/-- [libxmss::vrf::{libxmss::vrf::Keygen}::finish]:
+    Source: 'crates/xmss/src/vrf.rs', lines 314:4-317:5
+    Visibility: public -/
+def vrf.Keygen.finish (self : vrf.Keygen) : Result (Option vrf.Key) := do
+  let (o, _) ← vrf.Keygen.key self
+  ok o
+
+/-- [libxmss::vrf::{libxmss::vrf::Key}::root]:
+    Source: 'crates/xmss/src/vrf.rs', lines 376:4-378:5
+    Visibility: public -/
+def vrf.Key.root (self : vrf.Key) : Result (Array Std.U8 40#usize) := do
+  let i ← vrf.HEIGHT - self.height
+  let i1 ← lift (UScalar.cast .Usize i)
+  let r ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice vrf.Run)
+      self.upper i1
+  vrf.Run.node r 0#u64
+
+/-- [libxmss::vrf::{libxmss::vrf::Key}::fill]:
+    Source: 'crates/xmss/src/vrf.rs', lines 390:4-396:5 -/
+def vrf.Key.fill (self : vrf.Key) (slot : Std.U32) : Result vrf.Key := do
+  let i ← slot >>> self.height
+  let «at» ← lift (UScalar.cast .U64 i)
+  if self.height > vrf_lanes.BATCH_LOG
+  then
+    let b ← alloc.vec.Vec.is_empty self.near
+    if b
+    then
+      let i1 ← «at» + 1#u64
+      let v ← vrf.Tree.batches self.tree self.engine self.height «at» i1
+      ok { self with near := v, near_at := «at» }
+    else
+      if self.near_at != «at»
+      then
+        let i1 ← «at» + 1#u64
+        let v ← vrf.Tree.batches self.tree self.engine self.height «at» i1
+        ok { self with near := v, near_at := «at» }
+      else ok self
+  else ok self
+
+/-- [libxmss::vrf::{libxmss::vrf::Key}::prepare]:
+    Source: 'crates/xmss/src/vrf.rs', lines 382:4-387:5
+    Visibility: public -/
+def vrf.Key.prepare (self : vrf.Key) (slot : Std.U32) : Result vrf.Key := do
+  if slot >= self.tree.first
+  then if slot <= self.tree.last
+       then vrf.Key.fill self slot
+       else ok self
+  else ok self
+
+/-- [libxmss::vrf::{libxmss::vrf::Key}::proof]: loop 0:
+    Source: 'crates/xmss/src/vrf.rs', lines 421:8-433:9 -/
+@[rust_loop]
+def vrf.Key.proof_loop
+  (low : Std.U32) (v : alloc.vec.Vec vrf.Run) (v1 : alloc.vec.Vec vrf.Run)
+  (slot : Std.U32) (low1 : Std.U32) (levels : alloc.vec.Vec vrf.Run)
+  (out : Array Std.U8 1320#usize) (z : Std.U32) :
+  Result (Array Std.U8 1320#usize)
+  := do
+  if z < vrf.HEIGHT
+  then
+    let i ← slot >>> z
+    let i1 ← lift (UScalar.cast .U64 i)
+    let sibling ← lift (i1 ^^^ 1#u64)
+    let node ←
+      if z < low1
+      then
+        do
+        let i2 ← lift (UScalar.cast .Usize z)
+        let r ←
+          alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice vrf.Run)
+            levels i2
+        vrf.Run.node r sibling
+      else
+        if z < low
+        then
+          do
+          let i2 ← z - vrf_lanes.BATCH_LOG
+          let i3 ← lift (UScalar.cast .Usize i2)
+          let r ←
+            alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice vrf.Run)
+              v1 i3
+          vrf.Run.node r sibling
+        else
+          do
+          let i2 ← z - low
+          let i3 ← lift (UScalar.cast .Usize i2)
+          let r ←
+            alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice vrf.Run)
+              v i3
+          vrf.Run.node r sibling
+    let i2 ← lift (UScalar.cast .Usize z)
+    let i3 ← i2 + 1#usize
+    let «at» ← vrf_lanes.VALUE_LEN * i3
+    let i4 ← «at» + vrf_lanes.VALUE_LEN
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) out
+        { start := «at», «end» := i4 }
+    let s1 ← lift (Array.to_slice node)
+    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+    let z1 ← z + 1#u32
+    let out1 := index_mut_back s2
+    vrf.Key.proof_loop low v v1 slot low1 levels out1 z1
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::vrf::{libxmss::vrf::Key}::proof]:
+    Source: 'crates/xmss/src/vrf.rs', lines 408:4-435:5 -/
+def vrf.Key.proof
+  (self : vrf.Key) (slot : Std.U32) :
+  Result ((Array Std.U8 1320#usize) × vrf.Key)
+  := do
+  let self1 ← vrf.Key.fill self slot
+  let low ←
+    if self1.height < vrf_lanes.BATCH_LOG
+    then ok self1.height
+    else ok vrf_lanes.BATCH_LOG
+  let i ← slot >>> low
+  let index ← lift (UScalar.cast .U64 i)
+  let i1 ← lift (UScalar.cast .U64 slot)
+  let i2 ← index <<< low
+  let i3 ← i1 - i2
+  let wanted ← lift (UScalar.cast .Usize i3)
+  let (secret, levels) ←
+    vrf.Tree.leaves self1.tree self1.engine low index wanted
+  let out := Array.repeat 1320#usize 0#u8
+  let (s, index_mut_back) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
+      { «end» := vrf_lanes.VALUE_LEN }
+  let s1 ← lift (Array.to_slice secret)
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let out1 := index_mut_back s2
+  let out2 ←
+    vrf.Key.proof_loop self1.height self1.upper self1.near slot low levels out1
+      0#u32
+  ok (out2, self1)
+
+/-- [libxmss::vrf::{libxmss::vrf::Key}::prove]:
+    Source: 'crates/xmss/src/vrf.rs', lines 399:4-405:5
+    Visibility: public -/
+def vrf.Key.prove
+  (self : vrf.Key) (slot : Std.U32) :
+  Result ((Option (Array Std.U8 1320#usize)) × vrf.Key)
+  := do
+  if slot < self.tree.first
+  then ok (none, self)
+  else
+    if slot > self.tree.last
+    then ok (none, self)
+    else let (a, self1) ← vrf.Key.proof self slot
+         ok (some a, self1)
+
+/-- [libxmss::vrf::{libxmss::vrf::Key}::to_bytes]: loop 0:
+    Source: 'crates/xmss/src/vrf.rs', lines 444:8-447:9
+    Visibility: public -/
+@[rust_loop]
+def vrf.Key.to_bytes_loop
+  (i : Std.U32) (i1 : Std.U32) (v : alloc.vec.Vec vrf.Run)
+  (out : alloc.vec.Vec Std.U8) (index : Std.U64) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i2 ← i >>> i1
+  let i3 ← lift (UScalar.cast .U64 i2)
+  if index <= i3
+  then
+    let r ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice vrf.Run) v
+        0#usize
+    let a ← vrf.Run.node r index
+    let s ← lift (Array.to_slice a)
+    let out1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out s
+    let index1 ← index + 1#u64
+    vrf.Key.to_bytes_loop i i1 v out1 index1
+  else ok out
+partial_fixpoint
+
+/-- [libxmss::vrf::{libxmss::vrf::Key}::to_bytes]:
+    Source: 'crates/xmss/src/vrf.rs', lines 439:4-449:5
+    Visibility: public -/
+def vrf.Key.to_bytes (self : vrf.Key) : Result (alloc.vec.Vec Std.U8) := do
+  let a ← lift (core.num.U32.to_le_bytes self.tree.first)
+  let s ← lift (Array.to_slice a)
+  let out ←
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+      Std.U8) s
+  let a1 ← lift (core.num.U32.to_le_bytes self.tree.last)
+  let s1 ← lift (Array.to_slice a1)
+  let out1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out s1
+  let i ← self.tree.first >>> self.height
+  let index ← lift (UScalar.cast .U64 i)
+  vrf.Key.to_bytes_loop self.tree.last self.height self.upper out1 index
+
+/-- [libxmss::vrf::{libxmss::vrf::Key}::read]: loop 0:
+    Source: 'crates/xmss/src/vrf.rs', lines 480:8-483:9 -/
+@[rust_loop]
+def vrf.Key.read_loop
+  (bytes : Slice Std.U8) (count : Std.Usize)
+  (nodes : alloc.vec.Vec (Array Std.U8 40#usize)) (i : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 40#usize))
+  := do
+  if i < count
+  then
+    let i1 ← vrf_lanes.VALUE_LEN * i
+    let i2 ← 8#usize + i1
+    let a ← vrf_lanes.value_at bytes i2
+    let nodes1 ← alloc.vec.Vec.push nodes a
+    let i3 ← i + 1#usize
+    vrf.Key.read_loop bytes count nodes1 i3
+  else ok nodes
+partial_fixpoint
+
+/-- [libxmss::vrf::{libxmss::vrf::Key}::read]:
+    Source: 'crates/xmss/src/vrf.rs', lines 459:4-496:5 -/
+def vrf.Key.read
+  (seed : Array Std.U8 32#usize) (root : Array Std.U8 40#usize)
+  (bytes : Slice Std.U8) :
+  Result (Option vrf.Key)
+  := do
+  let i := Slice.len bytes
+  if i < 8#usize
+  then ok none
+  else
+    let i1 ← Slice.index_usize bytes 0#usize
+    let i2 ← Slice.index_usize bytes 1#usize
+    let i3 ← Slice.index_usize bytes 2#usize
+    let i4 ← Slice.index_usize bytes 3#usize
+    let first ←
+      lift (core.num.U32.from_le_bytes (Array.make 4#usize [ i1, i2, i3, i4 ]))
+    let i5 ← Slice.index_usize bytes 4#usize
+    let i6 ← Slice.index_usize bytes 5#usize
+    let i7 ← Slice.index_usize bytes 6#usize
+    let i8 ← Slice.index_usize bytes 7#usize
+    let last ←
+      lift (core.num.U32.from_le_bytes (Array.make 4#usize [ i5, i6, i7, i8 ]))
+    if first > last
+    then ok none
+    else
+      let height ← vrf.Tree.kept { seed, first, last }
+      let i9 ← last >>> height
+      let i10 ← first >>> height
+      let i11 ← i9 - i10
+      let i12 ← lift (UScalar.cast .Usize i11)
+      let count ← i12 + 1#usize
+      let i13 := Slice.len bytes
+      let i14 ← i13 - 8#usize
+      let i15 ← vrf_lanes.VALUE_LEN * count
+      if i14 != i15
+      then ok none
+      else
+        let nodes ←
+          vrf.Key.read_loop bytes count (alloc.vec.Vec.new (Array Std.U8
+            40#usize)) 0#usize
+        let key ← vrf.Key.from_nodes { seed, first, last } height nodes
+        let a ← vrf.Key.root key
+        let b ← vrf.same a root
+        if b
+        then
+          let (a1, key1) ← vrf.Key.proof key first
+          let (b1, key2) ← vrf.Key.proof key1 last
+          let s ← lift (Array.to_slice root)
+          let i16 ← lift (UScalar.cast .U64 first)
+          let s1 ← lift (Array.to_slice a1)
+          let b2 ← vrf.verify s i16 s1
+          if b2
+          then
+            let s2 ← lift (Array.to_slice root)
+            let i17 ← lift (UScalar.cast .U64 last)
+            let s3 ← lift (Array.to_slice b1)
+            let b3 ← vrf.verify s2 i17 s3
+            if b3
+            then ok (some key2)
+            else ok none
+          else ok none
+        else ok none
+
+/-- [libxmss::vrf::{libxmss::vrf::Key}::from_bytes]:
+    Source: 'crates/xmss/src/vrf.rs', lines 453:4-456:5
+    Visibility: public -/
+def vrf.Key.from_bytes
+  (seed : Array Std.U8 32#usize) (root : Array Std.U8 40#usize)
+  (bytes : Slice Std.U8) :
+  Result (Option vrf.Key)
+  := do
+  vrf.Key.read seed root bytes
 
 end libxmss

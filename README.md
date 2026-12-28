@@ -11,6 +11,9 @@ possible and proven in Lean to return exactly what the specification returns.
 leanXMSS is the hash-based, post-quantum signature scheme planned for Ethereum's consensus layer.
 Its keys are **stateful**: each of a key's leaves may sign only one message, ever.
 
+libxmss also has leanVRF, whose key gives one secret for each slot, with a proof: validators are to reveal
+RANDAO with it.
+
 ## Use
 
 ```rust
@@ -26,6 +29,20 @@ store(signer.next_leaf()); // before the signature leaves the machine
 assert!(verify(&public, &message, &signature));
 ```
 
+leanVRF works the same way, but its keys have no state:
+
+```rust
+use libxmss::vrf::{Key, Keygen, verify};
+
+let mut keygen = Keygen::new(&seed, 0, u32::MAX, Vec::new()).unwrap(); // every slot
+keygen.advance(usize::MAX, threads);
+let mut key = keygen.finish().unwrap();
+let (root, cache) = (key.root(), key.to_bytes()); // Key::from_bytes(&seed, &root, &cache) is fast
+
+let proof = key.prove(slot).unwrap(); // its first 40 bytes are the secret
+assert!(verify(&root, slot.into(), &proof));
+```
+
 ## What is proven
 
 The Rust code is translated to Lean with [Charon and Aeneas](https://github.com/AeneasVerif/aeneas),
@@ -33,7 +50,8 @@ as in [libssz](https://github.com/lambdaclass/libssz), and compared with the spe
 
 - key generation, signing and verification never panic, and return what the specification returns;
 - signing the same message at the same leaf always gives the same signature;
-- the result does not depend on the CPU, the number of threads or what is cached.
+- the result does not depend on the CPU, the number of threads or what is cached;
+- the same holds for leanVRF's keys, proofs and verification.
 
 [docs/guarantees.md](docs/guarantees.md) has the exact list and its checks, and
 [docs/trust.md](docs/trust.md) what must be trusted.
@@ -75,22 +93,44 @@ times as long as libxmss each takes.
 Signing is so much faster mostly because a `Signer` keeps the 1,024 leaves around the next one, which the
 others hash again for each signature. The others have no verification in batches.
 
+**leanVRF**
+
+| | libxmss | leanVM | eth-xmss-vrf |
+|---|---|---|---|
+| *Ryzen 7 9700X, AVX-512* | | | |
+| Key generation, a slot | **0.041 µs** | 0.152 µs (3.7x) | 0.165 µs (4.0x) |
+| Proof | **93 µs** | 188 µs (2.0x) | 200 µs (2.2x) |
+| Verification | **4.6 µs** | 7.1 µs (1.5x) | 11.8 µs (2.5x) |
+| Verification, in batches of 64 | **0.59 µs** | 7.1 µs (12x) | 11.8 µs (20x) |
+| *Apple M3 Pro* | | | |
+| Key generation, a slot | **0.147 µs** | 0.384 µs (2.6x) | 0.228 µs (1.6x) |
+| Proof | **185 µs** | 419 µs (2.3x) | 258 µs (1.4x) |
+| Verification | **4.2 µs** | 10.1 µs (2.4x) | 9.5 µs (2.3x) |
+| Verification, in batches of 64 | **2.1 µs** | 10.1 µs (4.7x) | 9.5 µs (4.5x) |
+| *Ryzen 5 3600, AVX2* | | | |
+| Key generation, a slot | **0.260 µs** | 0.591 µs (2.3x) | 0.497 µs (1.9x) |
+| Proof | **341 µs** | 586 µs (1.7x) | 504 µs (1.5x) |
+| Verification | **9.3 µs** | 13.0 µs (1.4x) | 20.3 µs (2.2x) |
+| Verification, in batches of 64 | **3.6 µs** | 13.0 µs (3.6x) | 20.3 µs (5.6x) |
+
+The proof is one of a key over 2^20 slots, near the slot of the proof before.
+
 ### A full key
 
 What one validator needs under the specification of ethlambda's `orb-devnet-1`: a leanXMSS key of 2^32
-leaves, and a VRF key of 2^32 slots, which libxmss does not make yet. On the 9700X, **one thread each**:
+leaves, and a VRF key of 2^32 slots. On the 9700X, **one thread each**:
 
 | | libxmss | leanVM | eth-xmss-vrf |
 |---|---|---|---|
 | leanXMSS key | **5.7 h** | 10.0 h (1.8x) | 24.6 h (4.3x) |
-| VRF key | not yet | 11 min | 12 min |
+| VRF key | **2.9 min** | 10.9 min (3.7x) | 11.8 min (4.0x) |
 
 These times are computed from those of a leaf and of a slot, not from a full run.
 
 **With more threads.** libxmss and eth-xmss-vrf can share one key among all threads: with the 11 of the
 M3 Pro, a leaf takes 2.4 µs in libxmss and 4.6 µs in eth-xmss-vrf (1.9x). With the 16 of the 9700X, a full
 leanXMSS key takes libxmss 47 minutes. leanVM makes a key with one thread, so there one key still takes
-10.0 hours. That is what waiting for one key costs, not how fast the code is: with many keys to make, leanVM
+10.0 hours. A VRF slot takes 0.021 µs in libxmss and 0.035 µs in eth-xmss-vrf with those 11 threads. That is what waiting for one key costs, not how fast the code is: with many keys to make, leanVM
 can make one on each core, and the table above is the fair comparison.
 
 ### Tools that make validator keys
@@ -113,7 +153,8 @@ With `tools/bench`, in December 2026. Each library is a program of its own, buil
 CPU: in one program with the others, leanVM was slower. On x86-64, the middle of three runs on one core, on
 machines 94% to 98% idle beside a running node (99% for eth-xmss-vrf on the 3600). On the M3 Pro, the middle of
 seven runs in turns, beside light work. The better of a build for that very CPU and one for `x86-64-v3`
-counts. The time with 16 threads is from an idle 9700X, with the previous version of the code, which takes as
+counts. For leanVRF, the better of two runs on x86-64 (94% and 99% idle), and the middle of three on the M3 Pro.
+The time with 16 threads is from an idle 9700X, with the previous version of the code, which takes as
 long for a leaf.
 
 ## Layout

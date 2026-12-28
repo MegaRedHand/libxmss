@@ -236,6 +236,171 @@ libxmss.Proofs.Vrf.proof_official (seed : LeanVrf.Bytes) (slot : ℕ) (h : slot 
   LeanVrf.proveBytes seed 0 (2 ^ 32 - 1) slot =
     LeanVrf.secret seed slot ++
       (List.map (fun k => libxmss.Proofs.Vrf.pyNode seed k (slot / 2 ^ k ^^^ 1)) (List.range 32)).flatten
+libxmss.Proofs.Vrf.Keygen.new.spec (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize) (first last : Aeneas.Std.U32)
+  (l : libxmss.Proofs.Vrf.Values) :
+  Aeneas.Std.WP.spec (libxmss.vrf.Keygen.new seed first last l) fun o =>
+    have t := { seed := seed, first := first, last := last };
+    (o = none ↔
+        ¬(↑first ≤ ↑last ∧
+            (∀ (z : Aeneas.Std.U32), t.kept = Aeneas.Std.Result.ok z → (↑l).length ≤ libxmss.Proofs.Vrf.count t ↑z) ∧
+              libxmss.Proofs.Vrf.FirstRight t l)) ∧
+      ∀ (g : libxmss.vrf.Keygen), o = some g → g.tree = t ∧ t.kept = Aeneas.Std.Result.ok g.height ∧ g.nodes = l
+libxmss.Proofs.Vrf.Keygen.nodes.spec (g : libxmss.vrf.Keygen) :
+  Aeneas.Std.WP.spec (libxmss.vrf.Keygen.impl.nodes g) fun r => ↑r = ↑g.nodes
+libxmss.Proofs.Vrf.Keygen.start.spec (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize) (first last : Aeneas.Std.U32)
+  (h : ↑first ≤ ↑last) :
+  ∃ g,
+    libxmss.vrf.Keygen.new seed first last (Aeneas.Std.alloc.vec.Vec.new (Aeneas.Std.Array Aeneas.Std.U8 40#usize)) =
+        Aeneas.Std.Result.ok (some g) ∧
+      libxmss.Proofs.Vrf.KeygenHolds g seed first last ∧ (↑g.nodes).length = 0
+libxmss.Proofs.Vrf.Keygen.resume.spec (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize) (first last : Aeneas.Std.U32)
+  (g : libxmss.vrf.Keygen) (hg : libxmss.Proofs.Vrf.KeygenHolds g seed first last) :
+  libxmss.vrf.Keygen.new seed first last g.nodes = Aeneas.Std.Result.ok (some g)
+libxmss.Proofs.Vrf.Keygen.left.spec {seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize} {first last : Aeneas.Std.U32}
+  {g : libxmss.vrf.Keygen} (hg : libxmss.Proofs.Vrf.KeygenOk g seed first last) :
+  Aeneas.Std.WP.spec g.left fun n => ↑n = libxmss.Proofs.Vrf.count g.tree ↑g.height - (↑g.nodes).length
+libxmss.Proofs.Vrf.Keygen.advance.spec (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize) (first last : Aeneas.Std.U32)
+  (g : libxmss.vrf.Keygen) (hg : libxmss.Proofs.Vrf.KeygenHolds g seed first last) (c threads : Aeneas.Std.Usize)
+  (hp : ↑threads ≤ 1 ∨ libxmss.Proofs.Vrf.ParallelNodes) :
+  Aeneas.Std.WP.spec (g.advance c threads) fun g' =>
+    libxmss.Proofs.Vrf.KeygenHolds g' seed first last ∧
+      g'.height = g.height ∧
+        (↑g'.nodes).length = min ((↑g.nodes).length + ↑c) (libxmss.Proofs.Vrf.count g.tree ↑g.height)
+libxmss.Proofs.Vrf.Keygen.finish.spec (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize) (first last : Aeneas.Std.U32)
+  (g : libxmss.vrf.Keygen) (hg : libxmss.Proofs.Vrf.KeygenHolds g seed first last) :
+  Aeneas.Std.WP.spec g.finish fun o =>
+    if (↑g.nodes).length = libxmss.Proofs.Vrf.count g.tree ↑g.height then
+      ∃ k, o = some k ∧ libxmss.Proofs.Vrf.KeyHolds k seed first last
+    else o = none
+libxmss.Proofs.Vrf.Keygen.makes_key (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize) (first last : Aeneas.Std.U32)
+  (h : ↑first ≤ ↑last) (l : List libxmss.Proofs.Vrf.Step)
+  (hl : ∀ s ∈ l, ↑s.threads ≤ 1 ∨ libxmss.Proofs.Vrf.ParallelNodes)
+  (enough :
+    ∀ (z : Aeneas.Std.U32),
+      { seed := seed, first := first, last := last }.kept = Aeneas.Std.Result.ok z →
+        libxmss.Proofs.Vrf.count { seed := seed, first := first, last := last } ↑z ≤
+          (List.map (fun s => ↑s.count) l).sum) :
+  ∃ g g' k,
+    libxmss.vrf.Keygen.new seed first last (Aeneas.Std.alloc.vec.Vec.new (Aeneas.Std.Array Aeneas.Std.U8 40#usize)) =
+        Aeneas.Std.Result.ok (some g) ∧
+      libxmss.Proofs.Vrf.steps seed first last l g = Aeneas.Std.Result.ok (some g') ∧
+        g'.finish = Aeneas.Std.Result.ok (some k) ∧ libxmss.Proofs.Vrf.KeyHolds k seed first last
+libxmss.Proofs.Vrf.Key.root_spec {k : libxmss.vrf.Key} {seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize}
+  {first last : Aeneas.Std.U32} (h : libxmss.Proofs.Vrf.KeyHolds k seed first last) :
+  Aeneas.Std.WP.spec k.root fun r =>
+    libxmss.Proofs.bytes ↑r = LeanVrf.publicKeyBytes (libxmss.Proofs.bytes ↑seed) ↑first ↑last
+libxmss.Proofs.Vrf.Key.prove.spec {k : libxmss.vrf.Key} {seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize}
+  {first last : Aeneas.Std.U32} (h : libxmss.Proofs.Vrf.KeyHolds k seed first last) (slot : Aeneas.Std.U32) :
+  Aeneas.Std.WP.spec (k.prove slot) fun r =>
+    libxmss.Proofs.Vrf.KeyHolds r.2 seed first last ∧
+      if ↑first ≤ ↑slot ∧ ↑slot ≤ ↑last then
+        ∃ p, r.1 = some p ∧ libxmss.Proofs.bytes ↑p = LeanVrf.proveBytes (libxmss.Proofs.bytes ↑seed) ↑first ↑last ↑slot
+      else r.1 = none
+libxmss.Proofs.Vrf.Key.prepare_spec {k : libxmss.vrf.Key} {seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize}
+  {first last : Aeneas.Std.U32} (h : libxmss.Proofs.Vrf.KeyHolds k seed first last) (slot : Aeneas.Std.U32) :
+  Aeneas.Std.WP.spec (k.prepare slot) fun r => libxmss.Proofs.Vrf.KeyHolds r seed first last
+libxmss.Proofs.Vrf.Key.to_bytes.spec {k : libxmss.vrf.Key} {seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize}
+  {first last : Aeneas.Std.U32} (h : libxmss.Proofs.Vrf.KeyHolds k seed first last) :
+  Aeneas.Std.WP.spec k.to_bytes fun r => libxmss.Proofs.bytes ↑r = libxmss.Proofs.Vrf.cacheBytes k.tree ↑k.height
+libxmss.Proofs.Vrf.Key.from_bytes.spec (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize)
+  (root : libxmss.Proofs.Vrf.Value) (b : Aeneas.Std.Slice Aeneas.Std.U8) :
+  Aeneas.Std.WP.spec (libxmss.vrf.Key.from_bytes seed root b) fun o =>
+    (∀ (k : libxmss.vrf.Key),
+        o = some k →
+          k.tree.seed = seed ∧
+            ∃ F,
+              libxmss.Proofs.Vrf.KeyIs k F ∧
+                F 32 0 = libxmss.Proofs.bytes ↑root ∧
+                  ∀ (slot : Aeneas.Std.U32),
+                    slot = k.tree.first ∨ slot = k.tree.last →
+                      LeanVrf.verifyBytes (libxmss.Proofs.bytes ↑root)
+                          (libxmss.Proofs.word (Aeneas.Std.UScalar.cast Aeneas.Std.UScalarTy.U64 slot))
+                          (libxmss.Proofs.Vrf.proofOf k F ↑slot) =
+                        true) ∧
+      ∀ (k : libxmss.vrf.Key) (first last : Aeneas.Std.U32),
+        libxmss.Proofs.Vrf.KeyHolds k seed first last →
+          libxmss.Proofs.bytes ↑b = libxmss.Proofs.Vrf.cacheBytes k.tree ↑k.height →
+            libxmss.Proofs.bytes ↑root = LeanVrf.publicKeyBytes (libxmss.Proofs.bytes ↑seed) ↑first ↑last →
+              ∃ k', o = some k' ∧ libxmss.Proofs.Vrf.KeyHolds k' seed first last
+libxmss.Proofs.Vrf.Key.reload.spec {k : libxmss.vrf.Key} {seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize}
+  {first last : Aeneas.Std.U32} (h : libxmss.Proofs.Vrf.KeyHolds k seed first last) :
+  ∃ root b k',
+    k.root = Aeneas.Std.Result.ok root ∧
+      k.to_bytes = Aeneas.Std.Result.ok b ∧
+        libxmss.vrf.Key.from_bytes seed root b.deref = Aeneas.Std.Result.ok (some k') ∧
+          libxmss.Proofs.Vrf.KeyHolds k' seed first last
+libxmss.Proofs.Vrf.keyAll.spec {k : libxmss.vrf.Key} {seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize}
+  {first last : Aeneas.Std.U32} (h : libxmss.Proofs.Vrf.KeyHolds k seed first last)
+  (calls : List libxmss.Proofs.Vrf.Call) :
+  Aeneas.Std.WP.spec (libxmss.Proofs.Vrf.keyAll seed k calls) fun o =>
+    Option.map (List.map (Option.map fun p => libxmss.Proofs.bytes ↑p)) o =
+      some
+        (List.map
+          (fun slot =>
+            if ↑first ≤ ↑slot ∧ ↑slot ≤ ↑last then
+              some (LeanVrf.proveBytes (libxmss.Proofs.bytes ↑seed) ↑first ↑last ↑slot)
+            else none)
+          (List.filterMap libxmss.Proofs.Vrf.Call.slot calls))
+libxmss.Proofs.Vrf.Key.prove.verifies {k k' : libxmss.vrf.Key} {seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize}
+  {first last : Aeneas.Std.U32} (h : libxmss.Proofs.Vrf.KeyHolds k seed first last) (slot : Aeneas.Std.U32)
+  (p : Aeneas.Std.Array Aeneas.Std.U8 1320#usize) (root : libxmss.Proofs.Vrf.Value)
+  (hr : k.root = Aeneas.Std.Result.ok root) (hp : k.prove slot = Aeneas.Std.Result.ok (some p, k')) :
+  libxmss.vrf.verify (Aeneas.Std.Array.to_slice root) (Aeneas.Std.UScalar.cast Aeneas.Std.UScalarTy.U64 slot)
+      p.to_slice =
+    Aeneas.Std.Result.ok true
+libxmss.Proofs.Vrf.Claim.new.spec (root : Aeneas.Std.Slice Aeneas.Std.U8) (slot : Aeneas.Std.U64)
+  (proof : Aeneas.Std.Slice Aeneas.Std.U8) :
+  Aeneas.Std.WP.spec (libxmss.vrf_lanes.Claim.new root slot proof) fun r =>
+    match r with
+    | none => root.length ≠ 40 ∨ proof.length ≠ 1320
+    | some c =>
+      libxmss.Proofs.Vrf.ClaimIs c (libxmss.Proofs.bytes ↑root) (libxmss.Proofs.word slot) (libxmss.Proofs.bytes ↑proof)
+libxmss.Proofs.Vrf.verify.spec (root : Aeneas.Std.Slice Aeneas.Std.U8) (slot : Aeneas.Std.U64)
+  (proof : Aeneas.Std.Slice Aeneas.Std.U8) :
+  Aeneas.Std.WP.spec (libxmss.vrf.verify root slot proof) fun r =>
+    r = LeanVrf.verifyBytes (libxmss.Proofs.bytes ↑root) (libxmss.Proofs.word slot) (libxmss.Proofs.bytes ↑proof)
+libxmss.Proofs.Vrf.verify_batch.spec (claims : Aeneas.Std.Slice libxmss.vrf_lanes.Claim) :
+  Aeneas.Std.WP.spec (libxmss.vrf.verify_batch claims) fun out =>
+    (↑out).length = claims.length ∧
+      ∀ (i : ℕ) (hi : i < claims.length) (root proof : Aeneas.Std.Slice Aeneas.Std.U8) (slot : Aeneas.Std.U64),
+        libxmss.vrf_lanes.Claim.new root slot proof = Aeneas.Std.Result.ok (some (↑claims)[i]) →
+          (↑out)[i]! =
+            LeanVrf.verifyBytes (libxmss.Proofs.bytes ↑root) (libxmss.Proofs.word slot) (libxmss.Proofs.bytes ↑proof)
+libxmss.Proofs.Vrf.Keygen.new.ok (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize) (first last : Aeneas.Std.U32)
+  (l : libxmss.Proofs.Vrf.Values) (g : libxmss.vrf.Keygen)
+  (h : libxmss.vrf.Keygen.new seed first last l = Aeneas.Std.Result.ok (some g)) :
+  libxmss.Proofs.Vrf.KeygenOk g seed first last ∧ g.nodes = l
+libxmss.Proofs.Vrf.Keygen.advance.any (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize) (first last : Aeneas.Std.U32)
+  (g : libxmss.vrf.Keygen) (hg : libxmss.Proofs.Vrf.KeygenOk g seed first last) (c threads : Aeneas.Std.Usize)
+  (hp : ↑threads ≤ 1 ∨ libxmss.Proofs.Vrf.ParallelNodes) :
+  Aeneas.Std.WP.spec (g.advance c threads) fun g' =>
+    libxmss.Proofs.Vrf.KeygenOk g' seed first last ∧
+      g'.height = g.height ∧
+        libxmss.Proofs.Vrf.Appended g.tree (↑g.height) (↑first / 2 ^ ↑g.height + (↑g.nodes).length) g.nodes g'.nodes ∧
+          (↑g'.nodes).length = min ((↑g.nodes).length + ↑c) (libxmss.Proofs.Vrf.count g.tree ↑g.height)
+libxmss.Proofs.Vrf.Keygen.finish.any (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize) (first last : Aeneas.Std.U32)
+  (g : libxmss.vrf.Keygen) (hg : libxmss.Proofs.Vrf.KeygenOk g seed first last) :
+  Aeneas.Std.WP.spec g.finish fun o =>
+    if (↑g.nodes).length = libxmss.Proofs.Vrf.count g.tree ↑g.height then
+      ∃ k F,
+        o = some k ∧
+          k.tree = g.tree ∧
+            libxmss.Proofs.Vrf.KeyIs k F ∧
+              (libxmss.Proofs.Vrf.KeygenHolds g seed first last → F = libxmss.Proofs.Vrf.nodeOf g.tree)
+    else o = none
+libxmss.Proofs.Vrf.Key.root.spec {k : libxmss.vrf.Key} {F : ℕ → ℕ → leanXMSS.Spec.Bytes}
+  (h : libxmss.Proofs.Vrf.KeyIs k F) : Aeneas.Std.WP.spec k.root fun r => libxmss.Proofs.bytes ↑r = F 32 0
+libxmss.Proofs.Vrf.Key.prepare.spec {k : libxmss.vrf.Key} {F : ℕ → ℕ → leanXMSS.Spec.Bytes}
+  (h : libxmss.Proofs.Vrf.KeyIs k F) (slot : Aeneas.Std.U32) :
+  Aeneas.Std.WP.spec (k.prepare slot) fun r => libxmss.Proofs.Vrf.KeyIs r F ∧ r.tree = k.tree
+libxmss.Proofs.Vrf.Key.prove.any {k : libxmss.vrf.Key} {F : ℕ → ℕ → leanXMSS.Spec.Bytes}
+  (h : libxmss.Proofs.Vrf.KeyIs k F) (slot : Aeneas.Std.U32) :
+  Aeneas.Std.WP.spec (k.prove slot) fun r =>
+    libxmss.Proofs.Vrf.KeyIs r.2 F ∧ r.2.tree = k.tree ∧ (r.1 = none ↔ ¬(↑k.tree.first ≤ ↑slot ∧ ↑slot ≤ ↑k.tree.last))
+libxmss.Proofs.Vrf.Key.to_bytes.any {k : libxmss.vrf.Key} {F : ℕ → ℕ → leanXMSS.Spec.Bytes}
+  (hk : libxmss.Proofs.Vrf.KeyIs k F) :
+  Aeneas.Std.WP.spec k.to_bytes fun r =>
+    libxmss.Proofs.bytes ↑r = libxmss.Proofs.Vrf.cacheOf k.tree (↑k.height) (F ↑k.height)
 def libxmss.Proofs.state : Aeneas.Std.Array Aeneas.Std.U64 25#usize → leanXMSS.Model.KeccakState :=
 fun a => Vector.mk (List.map libxmss.Proofs.word ↑a).toArray ⋯
 def libxmss.Proofs.word : Aeneas.Std.U64 → UInt64 :=
@@ -766,3 +931,351 @@ fun seed x f x_1 =>
     | 0, i => fun x => LeanVrf.leaf (LeanVrf.secret seed i) i
     | h.succ, i => fun x => LeanVrf.shake40 (x.1 (2 * i) ++ x.1 (2 * i + 1)))
     f
+@[reducible] def libxmss.Proofs.Vrf.Values : Type :=
+Aeneas.Std.alloc.vec.Vec libxmss.Proofs.Vrf.Value
+@[reducible] def libxmss.Proofs.Vrf.Value : Type :=
+Aeneas.Std.Array Aeneas.Std.U8 40#usize
+def libxmss.Proofs.Vrf.count : libxmss.vrf.Tree → ℕ → ℕ :=
+fun t z => ↑t.last / 2 ^ z - ↑t.first / 2 ^ z + 1
+def libxmss.Proofs.Vrf.FirstRight : libxmss.vrf.Tree → libxmss.Proofs.Vrf.Values → Prop :=
+fun t l =>
+  ∀ (x : libxmss.Proofs.Vrf.Value) (z : Aeneas.Std.U32),
+    (↑l)[0]? = some x →
+      t.kept = Aeneas.Std.Result.ok z → libxmss.Proofs.bytes ↑x = libxmss.Proofs.Vrf.nodeOf t (↑z) (↑t.first / 2 ^ ↑z)
+def libxmss.Proofs.Vrf.nodeOf : libxmss.vrf.Tree → ℕ → ℕ → leanXMSS.Spec.Bytes :=
+fun t z i => LeanVrf.treeNode (libxmss.Proofs.bytes ↑t.seed) (↑t.first) (↑t.last) z i
+structure libxmss.Proofs.Vrf.KeygenHolds (g : libxmss.vrf.Keygen) (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize)
+  (first last : Aeneas.Std.U32) : Prop
+number of parameters: 4
+parents:
+  libxmss.Proofs.Vrf.KeygenHolds.toKeygenOk : libxmss.Proofs.Vrf.KeygenOk g seed first last
+fields:
+  libxmss.Proofs.Vrf.KeygenOk.tree : g.tree = { seed := seed, first := first, last := last }
+  libxmss.Proofs.Vrf.KeygenOk.range : ↑first ≤ ↑last
+  libxmss.Proofs.Vrf.KeygenOk.height : g.tree.kept = Aeneas.Std.Result.ok g.height
+  libxmss.Proofs.Vrf.KeygenOk.length : (↑g.nodes).length ≤ libxmss.Proofs.Vrf.count g.tree ↑g.height
+  libxmss.Proofs.Vrf.KeygenHolds.nodes : libxmss.Proofs.Vrf.Made g.tree (↑g.height) (↑first / 2 ^ ↑g.height) g.nodes
+constructor:
+  libxmss.Proofs.Vrf.KeygenHolds.mk {g : libxmss.vrf.Keygen} {seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize}
+    {first last : Aeneas.Std.U32} (toKeygenOk : libxmss.Proofs.Vrf.KeygenOk g seed first last)
+    (nodes : libxmss.Proofs.Vrf.Made g.tree (↑g.height) (↑first / 2 ^ ↑g.height) g.nodes) :
+    libxmss.Proofs.Vrf.KeygenHolds g seed first last
+field notation resolution order:
+  libxmss.Proofs.Vrf.KeygenHolds, libxmss.Proofs.Vrf.KeygenOk
+constructor libxmss.Proofs.Vrf.KeygenHolds.mk : ∀ {g : libxmss.vrf.Keygen}
+  {seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize} {first last : Aeneas.Std.U32},
+  libxmss.Proofs.Vrf.KeygenOk g seed first last →
+    libxmss.Proofs.Vrf.Made g.tree (↑g.height) (↑first / 2 ^ ↑g.height) g.nodes →
+      libxmss.Proofs.Vrf.KeygenHolds g seed first last
+def libxmss.Proofs.Vrf.Made : libxmss.vrf.Tree → ℕ → ℕ → libxmss.Proofs.Vrf.Values → Prop :=
+fun t z start v => ∀ j < (↑v).length, libxmss.Proofs.bytes ↑(↑v)[j]! = libxmss.Proofs.Vrf.nodeOf t z (start + j)
+structure libxmss.Proofs.Vrf.KeygenOk (g : libxmss.vrf.Keygen) (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize)
+  (first last : Aeneas.Std.U32) : Prop
+number of parameters: 4
+fields:
+  libxmss.Proofs.Vrf.KeygenOk.tree : g.tree = { seed := seed, first := first, last := last }
+  libxmss.Proofs.Vrf.KeygenOk.range : ↑first ≤ ↑last
+  libxmss.Proofs.Vrf.KeygenOk.height : g.tree.kept = Aeneas.Std.Result.ok g.height
+  libxmss.Proofs.Vrf.KeygenOk.length : (↑g.nodes).length ≤ libxmss.Proofs.Vrf.count g.tree ↑g.height
+constructor:
+  libxmss.Proofs.Vrf.KeygenOk.mk {g : libxmss.vrf.Keygen} {seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize}
+    {first last : Aeneas.Std.U32} (tree : g.tree = { seed := seed, first := first, last := last })
+    (range : ↑first ≤ ↑last) (height : g.tree.kept = Aeneas.Std.Result.ok g.height)
+    (length : (↑g.nodes).length ≤ libxmss.Proofs.Vrf.count g.tree ↑g.height) :
+    libxmss.Proofs.Vrf.KeygenOk g seed first last
+constructor libxmss.Proofs.Vrf.KeygenOk.mk : ∀ {g : libxmss.vrf.Keygen} {seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize}
+  {first last : Aeneas.Std.U32},
+  g.tree = { seed := seed, first := first, last := last } →
+    ↑first ≤ ↑last →
+      g.tree.kept = Aeneas.Std.Result.ok g.height →
+        (↑g.nodes).length ≤ libxmss.Proofs.Vrf.count g.tree ↑g.height → libxmss.Proofs.Vrf.KeygenOk g seed first last
+def libxmss.Proofs.Vrf.ParallelNodes : Prop :=
+∀ (n : Aeneas.Std.Usize) (t : libxmss.vrf.Tree) (z : Aeneas.Std.U32) (a b : Aeneas.Std.U64),
+  1 < ↑n →
+    ↑t.first ≤ ↑t.last →
+      t.kept = Aeneas.Std.Result.ok z →
+        ↑t.first / 2 ^ ↑z ≤ ↑a →
+          ↑a ≤ ↑b →
+            ↑b ≤ ↑t.last / 2 ^ ↑z + 1 →
+              Aeneas.Std.WP.spec (parallel.vrf_nodes dispatch.detected n t z a b) fun r =>
+                (↑r).length = ↑b - ↑a ∧ libxmss.Proofs.Vrf.Made t (↑z) (↑a) r
+structure libxmss.Proofs.Vrf.KeyHolds (k : libxmss.vrf.Key) (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize)
+  (first last : Aeneas.Std.U32) : Prop
+number of parameters: 4
+fields:
+  libxmss.Proofs.Vrf.KeyHolds.tree : k.tree = { seed := seed, first := first, last := last }
+  libxmss.Proofs.Vrf.KeyHolds.holds : libxmss.Proofs.Vrf.KeyIs k (libxmss.Proofs.Vrf.nodeOf k.tree)
+constructor:
+  libxmss.Proofs.Vrf.KeyHolds.mk {k : libxmss.vrf.Key} {seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize}
+    {first last : Aeneas.Std.U32} (tree : k.tree = { seed := seed, first := first, last := last })
+    (holds : libxmss.Proofs.Vrf.KeyIs k (libxmss.Proofs.Vrf.nodeOf k.tree)) :
+    libxmss.Proofs.Vrf.KeyHolds k seed first last
+constructor libxmss.Proofs.Vrf.KeyHolds.mk : ∀ {k : libxmss.vrf.Key} {seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize}
+  {first last : Aeneas.Std.U32},
+  k.tree = { seed := seed, first := first, last := last } →
+    libxmss.Proofs.Vrf.KeyIs k (libxmss.Proofs.Vrf.nodeOf k.tree) → libxmss.Proofs.Vrf.KeyHolds k seed first last
+structure libxmss.Proofs.Vrf.KeyIs (k : libxmss.vrf.Key) (F : ℕ → ℕ → leanXMSS.Spec.Bytes) : Prop
+number of parameters: 2
+fields:
+  libxmss.Proofs.Vrf.KeyIs.range : ↑k.tree.first ≤ ↑k.tree.last
+  libxmss.Proofs.Vrf.KeyIs.height : k.tree.kept = Aeneas.Std.Result.ok k.height
+  libxmss.Proofs.Vrf.KeyIs.grows : libxmss.Proofs.Vrf.Grows k.tree F ↑k.height
+  libxmss.Proofs.Vrf.KeyIs.length : (↑k.upper).length = 33 - ↑k.height
+  libxmss.Proofs.Vrf.KeyIs.upper : ∀ (z : ℕ),
+      ↑k.height ≤ z →
+        z < 32 →
+          libxmss.Proofs.Vrf.RunIs F z (2 * (↑k.tree.first / 2 ^ (z + 1))) (2 * libxmss.Proofs.Vrf.count k.tree (z + 1))
+            (↑k.upper)[z - ↑k.height]!
+  libxmss.Proofs.Vrf.KeyIs.top : libxmss.Proofs.Vrf.RunIs F 32 0 1 (↑k.upper)[32 - ↑k.height]!
+  libxmss.Proofs.Vrf.KeyIs.near : (↑k.near).length = 0 ∨
+      libxmss.Proofs.Vrf.LevelsAre (libxmss.Proofs.Vrf.nodeOf k.tree) 10 (↑k.height) (↑k.near_at) 1 k.near
+constructor:
+  libxmss.Proofs.Vrf.KeyIs.mk {k : libxmss.vrf.Key} {F : ℕ → ℕ → leanXMSS.Spec.Bytes}
+    (range : ↑k.tree.first ≤ ↑k.tree.last) (height : k.tree.kept = Aeneas.Std.Result.ok k.height)
+    (grows : libxmss.Proofs.Vrf.Grows k.tree F ↑k.height) (length : (↑k.upper).length = 33 - ↑k.height)
+    (upper :
+      ∀ (z : ℕ),
+        ↑k.height ≤ z →
+          z < 32 →
+            libxmss.Proofs.Vrf.RunIs F z (2 * (↑k.tree.first / 2 ^ (z + 1)))
+              (2 * libxmss.Proofs.Vrf.count k.tree (z + 1)) (↑k.upper)[z - ↑k.height]!)
+    (top : libxmss.Proofs.Vrf.RunIs F 32 0 1 (↑k.upper)[32 - ↑k.height]!)
+    (near :
+      (↑k.near).length = 0 ∨
+        libxmss.Proofs.Vrf.LevelsAre (libxmss.Proofs.Vrf.nodeOf k.tree) 10 (↑k.height) (↑k.near_at) 1 k.near) :
+    libxmss.Proofs.Vrf.KeyIs k F
+constructor libxmss.Proofs.Vrf.KeyIs.mk : ∀ {k : libxmss.vrf.Key} {F : ℕ → ℕ → leanXMSS.Spec.Bytes},
+  ↑k.tree.first ≤ ↑k.tree.last →
+    k.tree.kept = Aeneas.Std.Result.ok k.height →
+      libxmss.Proofs.Vrf.Grows k.tree F ↑k.height →
+        (↑k.upper).length = 33 - ↑k.height →
+          (∀ (z : ℕ),
+              ↑k.height ≤ z →
+                z < 32 →
+                  libxmss.Proofs.Vrf.RunIs F z (2 * (↑k.tree.first / 2 ^ (z + 1)))
+                    (2 * libxmss.Proofs.Vrf.count k.tree (z + 1)) (↑k.upper)[z - ↑k.height]!) →
+            libxmss.Proofs.Vrf.RunIs F 32 0 1 (↑k.upper)[32 - ↑k.height]! →
+              (↑k.near).length = 0 ∨
+                  libxmss.Proofs.Vrf.LevelsAre (libxmss.Proofs.Vrf.nodeOf k.tree) 10 (↑k.height) (↑k.near_at) 1 k.near →
+                libxmss.Proofs.Vrf.KeyIs k F
+structure libxmss.Proofs.Vrf.LevelsAre (F : ℕ → ℕ → leanXMSS.Spec.Bytes) (low top start len : ℕ)
+  (l : Aeneas.Std.alloc.vec.Vec libxmss.vrf.Run) : Prop
+number of parameters: 6
+fields:
+  libxmss.Proofs.Vrf.LevelsAre.length : (↑l).length = top + 1 - low
+  libxmss.Proofs.Vrf.LevelsAre.run : ∀ (z : ℕ),
+      low ≤ z → z ≤ top → libxmss.Proofs.Vrf.RunIs F z (start * 2 ^ (top - z)) (len * 2 ^ (top - z)) (↑l)[z - low]!
+constructor:
+  libxmss.Proofs.Vrf.LevelsAre.mk {F : ℕ → ℕ → leanXMSS.Spec.Bytes} {low top start len : ℕ}
+    {l : Aeneas.Std.alloc.vec.Vec libxmss.vrf.Run} (length : (↑l).length = top + 1 - low)
+    (run :
+      ∀ (z : ℕ),
+        low ≤ z → z ≤ top → libxmss.Proofs.Vrf.RunIs F z (start * 2 ^ (top - z)) (len * 2 ^ (top - z)) (↑l)[z - low]!) :
+    libxmss.Proofs.Vrf.LevelsAre F low top start len l
+constructor libxmss.Proofs.Vrf.LevelsAre.mk : ∀ {F : ℕ → ℕ → leanXMSS.Spec.Bytes} {low top start len : ℕ}
+  {l : Aeneas.Std.alloc.vec.Vec libxmss.vrf.Run},
+  (↑l).length = top + 1 - low →
+    (∀ (z : ℕ),
+        low ≤ z → z ≤ top → libxmss.Proofs.Vrf.RunIs F z (start * 2 ^ (top - z)) (len * 2 ^ (top - z)) (↑l)[z - low]!) →
+      libxmss.Proofs.Vrf.LevelsAre F low top start len l
+@[instance_reducible] def libxmss.Proofs.Vrf.instInhabitedRun : Inhabited libxmss.vrf.Run :=
+{ default := { start := 0#u64, nodes := Aeneas.Std.alloc.vec.Vec.new (Aeneas.Std.Array Aeneas.Std.U8 40#usize) } }
+structure libxmss.Proofs.Vrf.RunIs (F : ℕ → ℕ → leanXMSS.Spec.Bytes) (z start len : ℕ) (r : libxmss.vrf.Run) : Prop
+number of parameters: 5
+fields:
+  libxmss.Proofs.Vrf.RunIs.start_eq : ↑r.start = start
+  libxmss.Proofs.Vrf.RunIs.length : (↑r.nodes).length = len
+  libxmss.Proofs.Vrf.RunIs.value : ∀ i < len, libxmss.Proofs.bytes ↑(↑r.nodes)[i]! = F z (start + i)
+constructor:
+  libxmss.Proofs.Vrf.RunIs.mk {F : ℕ → ℕ → leanXMSS.Spec.Bytes} {z start len : ℕ} {r : libxmss.vrf.Run}
+    (start_eq : ↑r.start = start) (length : (↑r.nodes).length = len)
+    (value : ∀ i < len, libxmss.Proofs.bytes ↑(↑r.nodes)[i]! = F z (start + i)) :
+    libxmss.Proofs.Vrf.RunIs F z start len r
+constructor libxmss.Proofs.Vrf.RunIs.mk : ∀ {F : ℕ → ℕ → leanXMSS.Spec.Bytes} {z start len : ℕ} {r : libxmss.vrf.Run},
+  ↑r.start = start →
+    (↑r.nodes).length = len →
+      (∀ i < len, libxmss.Proofs.bytes ↑(↑r.nodes)[i]! = F z (start + i)) → libxmss.Proofs.Vrf.RunIs F z start len r
+structure libxmss.Proofs.Vrf.Grows (t : libxmss.vrf.Tree) (F : ℕ → ℕ → leanXMSS.Spec.Bytes) (low : ℕ) : Prop
+number of parameters: 3
+fields:
+  libxmss.Proofs.Vrf.Grows.outside : ∀ (z : ℕ),
+      low ≤ z →
+        ∀ (i : ℕ), ¬libxmss.Proofs.Vrf.Covers t z i → F z i = LeanVrf.surrogate (libxmss.Proofs.bytes ↑t.seed) i z
+  libxmss.Proofs.Vrf.Grows.above : ∀ (z : ℕ),
+      low ≤ z →
+        ∀ (i : ℕ), libxmss.Proofs.Vrf.Covers t (z + 1) i → F (z + 1) i = LeanVrf.node (F z (2 * i)) (F z (2 * i + 1))
+constructor:
+  libxmss.Proofs.Vrf.Grows.mk {t : libxmss.vrf.Tree} {F : ℕ → ℕ → leanXMSS.Spec.Bytes} {low : ℕ}
+    (outside :
+      ∀ (z : ℕ),
+        low ≤ z →
+          ∀ (i : ℕ), ¬libxmss.Proofs.Vrf.Covers t z i → F z i = LeanVrf.surrogate (libxmss.Proofs.bytes ↑t.seed) i z)
+    (above :
+      ∀ (z : ℕ),
+        low ≤ z →
+          ∀ (i : ℕ),
+            libxmss.Proofs.Vrf.Covers t (z + 1) i → F (z + 1) i = LeanVrf.node (F z (2 * i)) (F z (2 * i + 1))) :
+    libxmss.Proofs.Vrf.Grows t F low
+constructor libxmss.Proofs.Vrf.Grows.mk : ∀ {t : libxmss.vrf.Tree} {F : ℕ → ℕ → leanXMSS.Spec.Bytes} {low : ℕ},
+  (∀ (z : ℕ),
+      low ≤ z →
+        ∀ (i : ℕ), ¬libxmss.Proofs.Vrf.Covers t z i → F z i = LeanVrf.surrogate (libxmss.Proofs.bytes ↑t.seed) i z) →
+    (∀ (z : ℕ),
+        low ≤ z →
+          ∀ (i : ℕ),
+            libxmss.Proofs.Vrf.Covers t (z + 1) i → F (z + 1) i = LeanVrf.node (F z (2 * i)) (F z (2 * i + 1))) →
+      libxmss.Proofs.Vrf.Grows t F low
+def libxmss.Proofs.Vrf.Covers : libxmss.vrf.Tree → ℕ → ℕ → Prop :=
+fun t z i => ↑t.first / 2 ^ z ≤ i ∧ i ≤ ↑t.last / 2 ^ z
+structure libxmss.Proofs.Vrf.Step : Type
+number of parameters: 0
+fields:
+  libxmss.Proofs.Vrf.Step.count : Aeneas.Std.Usize
+  libxmss.Proofs.Vrf.Step.threads : Aeneas.Std.Usize
+  libxmss.Proofs.Vrf.Step.restart : Bool
+constructor:
+  libxmss.Proofs.Vrf.Step.mk (count threads : Aeneas.Std.Usize) (restart : Bool) : libxmss.Proofs.Vrf.Step
+constructor libxmss.Proofs.Vrf.Step.mk : Aeneas.Std.Usize → Aeneas.Std.Usize → Bool → libxmss.Proofs.Vrf.Step
+@[reducible] def libxmss.Proofs.Vrf.Step.threads : libxmss.Proofs.Vrf.Step → Aeneas.Std.Usize :=
+fun self => self.2
+@[reducible] def libxmss.Proofs.Vrf.Step.count : libxmss.Proofs.Vrf.Step → Aeneas.Std.Usize :=
+fun self => self.1
+def libxmss.Proofs.Vrf.steps : Aeneas.Std.Array Aeneas.Std.U8 32#usize →
+  Aeneas.Std.U32 →
+    Aeneas.Std.U32 →
+      List libxmss.Proofs.Vrf.Step → libxmss.vrf.Keygen → Aeneas.Std.Result (Option libxmss.vrf.Keygen) :=
+fun seed first last x x_1 =>
+  List.brecOn (motive := fun x => libxmss.vrf.Keygen → Aeneas.Std.Result (Option libxmss.vrf.Keygen)) x
+    (libxmss.Proofs.Vrf.steps._f seed first last) x_1
+@[reducible] def libxmss.Proofs.Vrf.steps._f : Aeneas.Std.Array Aeneas.Std.U8 32#usize →
+  Aeneas.Std.U32 →
+    Aeneas.Std.U32 →
+      (x : List libxmss.Proofs.Vrf.Step) →
+        List.below (motive := fun x => libxmss.vrf.Keygen → Aeneas.Std.Result (Option libxmss.vrf.Keygen)) x →
+          libxmss.vrf.Keygen → Aeneas.Std.Result (Option libxmss.vrf.Keygen) :=
+fun seed first last x f x_1 =>
+  (match (motive :=
+      (x : List libxmss.Proofs.Vrf.Step) →
+        libxmss.vrf.Keygen →
+          List.below (motive := fun x => libxmss.vrf.Keygen → Aeneas.Std.Result (Option libxmss.vrf.Keygen)) x →
+            Aeneas.Std.Result (Option libxmss.vrf.Keygen))
+      x, x_1 with
+    | [], g => fun x => Aeneas.Std.Result.ok (some g)
+    | s :: rest, g => fun x => do
+      let g ← g.advance s.count s.threads
+      if s.restart = true then do
+          let o ← libxmss.vrf.Keygen.new seed first last g.nodes
+          match o with
+            | none => Aeneas.Std.Result.ok none
+            | some g => x.1 g
+        else x.1 g)
+    f
+@[reducible] def libxmss.Proofs.Vrf.Step.restart : libxmss.Proofs.Vrf.Step → Bool :=
+fun self => self.3
+def libxmss.Proofs.Vrf.cacheBytes : libxmss.vrf.Tree → ℕ → leanXMSS.Spec.Bytes :=
+fun t z => libxmss.Proofs.Vrf.cacheOf t z (libxmss.Proofs.Vrf.nodeOf t z)
+def libxmss.Proofs.Vrf.cacheOf : libxmss.vrf.Tree → ℕ → (ℕ → leanXMSS.Spec.Bytes) → leanXMSS.Spec.Bytes :=
+fun t z f =>
+  LeanVrf.littleEndian 4 ↑t.first ++ LeanVrf.littleEndian 4 ↑t.last ++
+    (List.map (fun j => f (↑t.first / 2 ^ z + j)) (List.range (libxmss.Proofs.Vrf.count t z))).flatten
+def libxmss.Proofs.Vrf.proofOf : libxmss.vrf.Key → (ℕ → ℕ → leanXMSS.Spec.Bytes) → ℕ → leanXMSS.Spec.Bytes :=
+fun k F slot =>
+  LeanVrf.secret (libxmss.Proofs.bytes ↑k.tree.seed) slot ++
+    (List.map (libxmss.Proofs.Vrf.siblingOf k F slot) (List.range 32)).flatten
+def libxmss.Proofs.Vrf.siblingOf : libxmss.vrf.Key → (ℕ → ℕ → leanXMSS.Spec.Bytes) → ℕ → ℕ → leanXMSS.Spec.Bytes :=
+fun k F slot z => (if z < ↑k.height then libxmss.Proofs.Vrf.nodeOf k.tree else F) z (slot / 2 ^ z ^^^ 1)
+inductive libxmss.Proofs.Vrf.Call : Type
+number of parameters: 0
+constructors:
+libxmss.Proofs.Vrf.Call.prove : Aeneas.Std.U32 → libxmss.Proofs.Vrf.Call
+libxmss.Proofs.Vrf.Call.prepare : Aeneas.Std.U32 → libxmss.Proofs.Vrf.Call
+libxmss.Proofs.Vrf.Call.reload : libxmss.Proofs.Vrf.Call
+constructor libxmss.Proofs.Vrf.Call.prove : Aeneas.Std.U32 → libxmss.Proofs.Vrf.Call
+constructor libxmss.Proofs.Vrf.Call.reload : libxmss.Proofs.Vrf.Call
+constructor libxmss.Proofs.Vrf.Call.prepare : Aeneas.Std.U32 → libxmss.Proofs.Vrf.Call
+def libxmss.Proofs.Vrf.keyAll : Aeneas.Std.Array Aeneas.Std.U8 32#usize →
+  libxmss.vrf.Key →
+    List libxmss.Proofs.Vrf.Call →
+      Aeneas.Std.Result (Option (List (Option (Aeneas.Std.Array Aeneas.Std.U8 1320#usize)))) :=
+fun seed x x_1 =>
+  List.brecOn (motive := fun x =>
+    libxmss.vrf.Key → Aeneas.Std.Result (Option (List (Option (Aeneas.Std.Array Aeneas.Std.U8 1320#usize))))) x_1
+    (libxmss.Proofs.Vrf.keyAll._f seed) x
+@[reducible] def libxmss.Proofs.Vrf.keyAll._f : Aeneas.Std.Array Aeneas.Std.U8 32#usize →
+  (x : List libxmss.Proofs.Vrf.Call) →
+    List.below (motive := fun x =>
+        libxmss.vrf.Key → Aeneas.Std.Result (Option (List (Option (Aeneas.Std.Array Aeneas.Std.U8 1320#usize))))) x →
+      libxmss.vrf.Key → Aeneas.Std.Result (Option (List (Option (Aeneas.Std.Array Aeneas.Std.U8 1320#usize)))) :=
+fun seed x f x_1 =>
+  (match (motive :=
+      libxmss.vrf.Key →
+        (x : List libxmss.Proofs.Vrf.Call) →
+          List.below (motive := fun x =>
+              libxmss.vrf.Key → Aeneas.Std.Result (Option (List (Option (Aeneas.Std.Array Aeneas.Std.U8 1320#usize)))))
+              x →
+            Aeneas.Std.Result (Option (List (Option (Aeneas.Std.Array Aeneas.Std.U8 1320#usize)))))
+      x_1, x with
+    | x, [] => fun x => Aeneas.Std.Result.ok (some [])
+    | k, libxmss.Proofs.Vrf.Call.prove slot :: rest => fun x => do
+      let (p, k) ← k.prove slot
+      let out ← x.1 k
+      Aeneas.Std.Result.ok (Option.map (fun x => p :: x) out)
+    | k, libxmss.Proofs.Vrf.Call.prepare slot :: rest => fun x => do
+      let k ← k.prepare slot
+      x.1 k
+    | k, libxmss.Proofs.Vrf.Call.reload :: rest => fun x => do
+      let root ← k.root
+      let b ← k.to_bytes
+      let o ← libxmss.vrf.Key.from_bytes seed root b.deref
+      match o with
+        | none => Aeneas.Std.Result.ok none
+        | some k => x.1 k)
+    f
+@[reducible] def libxmss.Proofs.Vrf.Call.casesOn.{u} : {motive : libxmss.Proofs.Vrf.Call → Sort u} →
+  (t : libxmss.Proofs.Vrf.Call) →
+    ((slot : Aeneas.Std.U32) → motive (libxmss.Proofs.Vrf.Call.prove slot)) →
+      ((slot : Aeneas.Std.U32) → motive (libxmss.Proofs.Vrf.Call.prepare slot)) →
+        motive libxmss.Proofs.Vrf.Call.reload → motive t :=
+fun {motive} t prove prepare reload =>
+  libxmss.Proofs.Vrf.Call.rec (fun slot => prove slot) (fun slot => prepare slot) reload t
+recursor libxmss.Proofs.Vrf.Call.rec.{u} {motive : libxmss.Proofs.Vrf.Call → Sort u}
+  (prove : (slot : Aeneas.Std.U32) → motive (libxmss.Proofs.Vrf.Call.prove slot))
+  (prepare : (slot : Aeneas.Std.U32) → motive (libxmss.Proofs.Vrf.Call.prepare slot))
+  (reload : motive libxmss.Proofs.Vrf.Call.reload) (t : libxmss.Proofs.Vrf.Call) : motive t
+number of parameters: 0
+number of motives: 1 (position 1)
+number of minor premises: 3 (positions 2–4)
+number of indices: 0
+major premise position: 5
+rules:
+  libxmss.Proofs.Vrf.Call.rec prove prepare reload (libxmss.Proofs.Vrf.Call.prove slot)
+    ==> prove slot
+  libxmss.Proofs.Vrf.Call.rec prove prepare reload (libxmss.Proofs.Vrf.Call.prepare slot)
+    ==> prepare slot
+  libxmss.Proofs.Vrf.Call.rec prove prepare reload libxmss.Proofs.Vrf.Call.reload
+    ==> reload
+def libxmss.Proofs.Vrf.Call.slot : libxmss.Proofs.Vrf.Call → Option Aeneas.Std.U32 :=
+fun x =>
+  match x with
+  | libxmss.Proofs.Vrf.Call.prove slot => some slot
+  | x => none
+protected def libxmss.Proofs.Vrf.Call.ctorIdx : libxmss.Proofs.Vrf.Call → ℕ :=
+fun x => libxmss.Proofs.Vrf.Call.casesOn x (fun slot => 0) (fun slot => 1) 2
+@[reducible] def libxmss.Proofs.Vrf.Call.slot._sparseCasesOn_1.{u} : {motive : libxmss.Proofs.Vrf.Call → Sort u} →
+  (t : libxmss.Proofs.Vrf.Call) →
+    ((slot : Aeneas.Std.U32) → motive (libxmss.Proofs.Vrf.Call.prove slot)) →
+      (Nat.hasNotBit 1 t.ctorIdx → motive t) → motive t :=
+fun {motive} t prove =>
+  libxmss.Proofs.Vrf.Call.rec (motive := fun t => (Nat.hasNotBit 1 t.ctorIdx → motive t) → motive t)
+    (fun slot «else» => prove slot) (fun slot «else» => «else» ⋯) (fun «else» => «else» ⋯) t
+def libxmss.Proofs.Vrf.ClaimIs : libxmss.vrf_lanes.Claim → leanXMSS.Spec.Bytes → UInt64 → leanXMSS.Spec.Bytes → Prop :=
+fun claim root slot proof =>
+  libxmss.Proofs.Vrf.Holds claim.root root ∧
+    libxmss.Proofs.word claim.slot = slot ∧
+      List.length proof = 1320 ∧
+        ∀ i < 33, libxmss.Proofs.Vrf.Holds (↑claim.values)[i]! (List.take 40 (List.drop (40 * i) proof))
+def libxmss.Proofs.Vrf.Holds : Aeneas.Std.Array Aeneas.Std.U64 5#usize → leanXMSS.Spec.Bytes → Prop :=
+fun w h => List.length h = 40 ∧ ∀ i < 5, libxmss.Proofs.word (↑w)[i]! = leanXMSS.Keccak.littleEndianLane h i
+def libxmss.Proofs.Vrf.Appended : libxmss.vrf.Tree →
+  ℕ → ℕ → libxmss.Proofs.Vrf.Values → libxmss.Proofs.Vrf.Values → Prop :=
+fun t z i v r => ∃ x, ↑r = ↑v ++ x ∧ ∀ j < x.length, libxmss.Proofs.bytes ↑x[j]! = libxmss.Proofs.Vrf.nodeOf t z (i + j)

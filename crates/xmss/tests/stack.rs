@@ -7,6 +7,7 @@ use libxmss::hash::{KEYS, WOTS_PRF, address};
 use libxmss::scheme::{self, keygen};
 use libxmss::signer::{Keygen, Signer};
 use libxmss::sponge::Sponge;
+use libxmss::vrf;
 
 const SEED: [u8; 32] = [
     0x9c, 0x31, 0xe7, 0x5a, 0x02, 0xb8, 0x6f, 0xd4, 0x1b, 0xa3, 0x7e, 0xc6, 0x48, 0xf1, 0x25, 0x8d,
@@ -26,13 +27,10 @@ fn copy_below(out: &mut [u8]) {
     }
 }
 
-/// Where a part of a secret of a key over `2^b` leaves is below the stack pointer after `work`, as
-/// distances from it. What is in `public` too, as a signature, is no secret.
-fn left_by<T>(
-    b: u32,
-    public: &[u8],
-    work: impl FnOnce() -> T + Send,
-) -> Vec<(&'static str, usize)> {
+type Secrets = Vec<(&'static str, Vec<u8>)>;
+
+/// The secrets of a key over `2^b` leaves.
+fn secrets(b: u32) -> Secrets {
     let last = ((1u64 << b) - 1) as u32;
     let derived: [u8; 52] = Sponge::new()
         .absorb(b"leanXMSS\0\0\0\0\0\0\0\0")
@@ -45,6 +43,33 @@ fn left_by<T>(
         .absorb(&address(WOTS_PRF, last, 0, 0))
         .absorb(&SEED)
         .shake256();
+    vec![
+        ("seed", SEED.to_vec()),
+        ("prf", derived[20..].to_vec()),
+        ("chains", chains.to_vec()),
+    ]
+}
+
+/// The secrets of a key of leanVRF, of the first `count` batches.
+fn vrf_secrets(count: u64) -> Secrets {
+    let batch = |i: u64| -> [u8; 40960] {
+        Sponge::new()
+            .absorb(b"VRF_SECRET")
+            .absorb(&SEED)
+            .absorb(&i.to_le_bytes())
+            .shake256()
+    };
+    let batches = (0..count).flat_map(batch).collect();
+    vec![("seed", SEED.to_vec()), ("slots", batches)]
+}
+
+/// Where a part of a secret is below the stack pointer after `work`, as distances from it. What is in
+/// `public` too, as a signature, is no secret.
+fn left_by<T>(
+    secrets: &Secrets,
+    public: &[u8],
+    work: impl FnOnce() -> T + Send,
+) -> Vec<(&'static str, usize)> {
     let mut stack = vec![0; DEPTH];
     std::thread::scope(|scope| {
         let thread = std::thread::Builder::new().stack_size(8 << 20);
@@ -56,26 +81,26 @@ fn left_by<T>(
         thread.spawn_scoped(scope, run).unwrap().join().unwrap();
     });
     let mut found = Vec::new();
-    let secrets = [
-        ("seed", &SEED[..]),
-        ("prf", &derived[20..]),
-        ("chains", &chains[..]),
-    ];
+    let public: std::collections::HashSet<&[u8]> = public.windows(8).collect();
     for (name, secret) in secrets {
         // Eight bytes, as the lanes of a hash hold them, at any distance from each other.
         let mut parts: std::collections::HashSet<&[u8]> = secret.windows(8).collect();
-        parts.retain(|x| !public.windows(8).any(|y| y == *x));
+        parts.retain(|x| !public.contains(x));
         let at = stack
             .windows(8)
             .enumerate()
             .filter(|(_, x)| parts.contains(x));
-        found.extend(at.map(|(i, _)| (name, DEPTH - i)));
+        found.extend(at.map(|(i, _)| (*name, DEPTH - i)));
     }
     found
 }
 
 fn check<T>(what: &str, b: u32, public: &[u8], work: impl FnOnce() -> T + Send) {
-    let found = left_by(b, public, work);
+    check_for(&secrets(b), what, public, work);
+}
+
+fn check_for<T>(secrets: &Secrets, what: &str, public: &[u8], work: impl FnOnce() -> T + Send) {
+    let found = left_by(secrets, public, work);
     let first = &found[..found.len().min(4)];
     assert!(
         found.is_empty(),
@@ -91,7 +116,7 @@ fn a_leak_is_found() {
     fn leak() {
         std::hint::black_box([SEED; 8]);
     }
-    assert!(!left_by(0, &[], leak).is_empty());
+    assert!(!left_by(&secrets(0), &[], leak).is_empty());
 }
 
 #[test]
@@ -140,4 +165,35 @@ fn signing() {
 fn simple_key_generation() {
     let mut key = None;
     check("keygen", 3, &[], || key = keygen(&SEED, 3));
+}
+
+/// Keys that keep nodes below the height of a batch, and above it.
+#[test]
+fn vrf() {
+    for last in [5, 5000, (1 << 22) - 1] {
+        let secrets = &vrf_secrets((last as u64 / 1024 + 1).min(80));
+        let new = |nodes| vrf::Keygen::new(&SEED, 0, last, nodes).map(Box::new);
+        check_for(secrets, "new", &[], || new(Vec::new()));
+        let mut nodes = Vec::new();
+        for threads in [1, 2] {
+            let mut keygen = new(Vec::new()).unwrap();
+            check_for(secrets, "advance", &[], || keygen.advance(3, threads));
+            nodes = keygen.nodes().to_vec();
+        }
+        check_for(secrets, "resume", &[], || new(nodes.clone()));
+        let mut keygen = *new(nodes).unwrap();
+        keygen.advance(usize::MAX, 4);
+        let mut out = None;
+        check_for(secrets, "finish", &[], || out = keygen.finish());
+        let mut key = out.unwrap();
+        let (root, cache) = (key.root(), key.to_bytes());
+        check_for(secrets, "prepare", &[], || key.prepare(3));
+        let proof = key.prove(3).unwrap();
+        check_for(secrets, "prove", &proof, || key.prove(3));
+        let ends = [key.prove(0).unwrap(), key.prove(last).unwrap()].concat();
+        let mut out = None;
+        check_for(secrets, "from_bytes", &ends, || {
+            out = vrf::Key::from_bytes(&SEED, &root, &cache);
+        });
+    }
 }

@@ -66,7 +66,7 @@ fn prefix<S: Lane>(p: &Value<S>, kind: u8, keypair: S, word2: u32, word3: S) -> 
 /// The first 20 bytes of the permuted state.
 #[inline(always)]
 fn hash<S: Lane>(a: &[S; 25]) -> Value<S> {
-    let [x, y, z] = permute_first(a);
+    let [x, y, z, _, _] = permute_first(a);
     [x, y, low_half(z)]
 }
 

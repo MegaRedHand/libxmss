@@ -13,6 +13,7 @@ use libxmss::keccak::keccak_f;
 use libxmss::scheme::{keygen, sign, verify};
 use libxmss::signer::{self, Claim, Keygen};
 use libxmss::sponge::Sponge;
+use libxmss::vrf;
 use libxmss::wots::{digits, increment, is_codeword};
 
 /// Lean checks one randomizer in about 10 ms, and a search takes 84,000 on average: the messages are
@@ -138,6 +139,44 @@ impl Cases {
     }
 }
 
+/// leanVRF, on the engines as above.
+impl Cases {
+    fn vrf(&mut self, name: &str, seed: &[u8; 32], range: (u32, u32), slot: u32) -> Vec<u8> {
+        let mut keygen = vrf::Keygen::new(seed, range.0, range.1, Vec::new()).unwrap();
+        keygen.advance(usize::MAX, 1);
+        let mut key = keygen.finish().unwrap();
+        let out = match key.prove(slot) {
+            Some(proof) => [&key.root()[..], &proof].concat(),
+            None => Vec::new(),
+        };
+        self.0.push((
+            format!("vrf {name} {} {} {} {slot}", hex(seed), range.0, range.1),
+            hex(&out),
+        ));
+        out
+    }
+
+    fn vrf_verify(&mut self, name: &str, claims: [(&[u8], u64, &[u8]); 2]) {
+        let valid = if name == "vector" {
+            let claims =
+                claims.map(|(root, slot, proof)| vrf::Claim::new(root, slot, proof).unwrap());
+            Engine::detect().vrf_verify(&claims)[..2].to_vec()
+        } else {
+            claims
+                .map(|(root, slot, proof)| vrf::verify(root, slot, proof))
+                .to_vec()
+        };
+        let line: Vec<String> = claims
+            .iter()
+            .map(|(root, slot, proof)| format!("{} {slot} {}", hex(root), hex(proof)))
+            .collect();
+        self.0.push((
+            format!("vrf_verify {name} {}", line.join(" ")),
+            format!("{valid:?}"),
+        ));
+    }
+}
+
 /// A message whose search at leaf `e` ends within `MAX_ATTEMPTS`, and if `carry` after the last byte
 /// of the randomizer wraps around.
 fn short_search(rng: &mut Rng, seed: &[u8; 32], b: u32, e: u32, carry: bool) -> [u8; 40] {
@@ -250,7 +289,29 @@ fn cases() -> Vec<(String, String)> {
         }
         cases.fast_sign(name, &seed, 1, 1, &m);
         cases.fast_verify(name, [(&public, &m, &signature), (&public, &m, &damaged)]);
+        // Across a batch of secrets, within one, and at the end of the tree.
+        for (range, slot) in [
+            ((1022, 1026), 1023),
+            ((2, 4), 4),
+            ((u32::MAX - 1, u32::MAX), u32::MAX),
+        ] {
+            let out = cases.vrf(name, &seed, range, slot);
+            let (root, proof) = out.split_at(40);
+            let mut damaged = proof.to_vec();
+            damaged[700 + slot as usize % 600] ^= 4;
+            let slot = slot as u64;
+            cases.vrf_verify(name, [(root, slot, proof), (root, slot, &damaged)]);
+            cases.vrf_verify(
+                name,
+                [(root, slot ^ 1, proof), (root, slot + (1 << 32), proof)],
+            );
+        }
     }
+    assert!(cases.vrf("scalar", &seed, (2, 4), 5).is_empty());
+    cases.vrf_verify(
+        "scalar",
+        [(&[0; 39], 0, &[0; 1320]), (&[0; 40], 0, &[0; 1321])],
+    );
 
     let (seed, m) = (rng.array(), rng.array());
     assert!(cases.sign(&seed, 0, 1, &m).is_none());
@@ -258,9 +319,8 @@ fn cases() -> Vec<(String, String)> {
     cases.0
 }
 
-#[test]
-fn the_rust_the_model_and_the_specification_agree() {
-    let cases = cases();
+/// What `DiffTest.lean` answers to each line: the model, a tab and the specification.
+fn ask_lean(lines: Vec<&str>) -> Vec<String> {
     let mut lean = Command::new("lake")
         .args(["env", "lean", "--run", "DiffTest.lean"])
         .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../lean"))
@@ -269,13 +329,35 @@ fn the_rust_the_model_and_the_specification_agree() {
         .spawn()
         .expect("lake runs");
     let mut stdin = lean.stdin.take().unwrap();
-    let input: String = cases.iter().map(|(line, _)| format!("{line}\n")).collect();
+    let input: String = lines.iter().map(|line| format!("{line}\n")).collect();
     let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()));
+    let answers: Vec<String> = BufReader::new(lean.stdout.take().unwrap())
+        .lines()
+        .map(|line| line.unwrap())
+        .collect();
+    writer.join().unwrap().unwrap();
+    assert!(lean.wait().unwrap().success());
+    assert_eq!(answers.len(), lines.len(), "one answer for each line");
+    answers
+}
 
-    let mut answers = BufReader::new(lean.stdout.take().unwrap()).lines();
+#[test]
+fn the_rust_the_model_and_the_specification_agree() {
+    /// Lean interprets, so several of them share the work. Each takes about 1 GB.
+    const LEANS: usize = 6;
+    let cases = cases();
+    let answers: Vec<Vec<String>> = std::thread::scope(|scope| {
+        let start = |i| {
+            let lines = cases.iter().skip(i).step_by(LEANS);
+            let lines = lines.map(|(line, _)| &line[..]).collect();
+            scope.spawn(|| ask_lean(lines))
+        };
+        let running: Vec<_> = (0..LEANS).map(start).collect();
+        running.into_iter().map(|x| x.join().unwrap()).collect()
+    });
     let mut wrong = 0;
-    for (line, rust) in &cases {
-        let answer = answers.next().expect("Lean answers every line").unwrap();
+    for (i, (line, rust)) in cases.iter().enumerate() {
+        let answer = &answers[i % LEANS][i / LEANS];
         let (model, spec) = answer.split_once('\t').expect("two answers");
         let what = &line[..line.len().min(100)];
         if (model, spec) == (rust, rust) {
@@ -285,9 +367,6 @@ fn the_rust_the_model_and_the_specification_agree() {
             println!("DIFFER: {line}\n  Rust:  {rust}\n  model: {model}\n  spec:  {spec}");
         }
     }
-    assert!(answers.next().is_none(), "Lean answers once for each line");
-    writer.join().unwrap().unwrap();
-    assert!(lean.wait().unwrap().success());
     assert_eq!(wrong, 0, "of {} inputs", cases.len());
     println!("{} inputs", cases.len());
 }

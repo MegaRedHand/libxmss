@@ -11,6 +11,7 @@ use std::hint::black_box;
 
 use libxmss::dispatch::Engine;
 use libxmss::signer::Keygen;
+use libxmss::vrf;
 
 /// Valgrind's client request on AArch64, as in its `valgrind.h`. Outside Valgrind it does nothing.
 #[cfg(target_arch = "aarch64")]
@@ -70,4 +71,16 @@ fn main() {
         public(&key);
         assert_ne!(key, [0; 40]);
     }
+    // Keys that keep nodes below the height of a batch of secrets, and above it.
+    for last in [9, (1 << 21) + 5] {
+        let mut keygen = vrf::Keygen::new(&seed, 3, last, Vec::new()).unwrap();
+        keygen.advance(2, 1);
+    }
+    let mut keygen = vrf::Keygen::new(&seed, 3, 9, Vec::new()).unwrap();
+    keygen.advance(usize::MAX, 1);
+    let mut key = keygen.finish().unwrap();
+    let (root, proof) = (key.root(), key.prove(5).unwrap());
+    public(&root);
+    public(&proof);
+    assert!(vrf::verify(&root, 5, &proof));
 }

@@ -13,8 +13,8 @@ path is proven in Lean to return exactly what the
 
 ## Now, next
 
-- **Done:** phases 1 to 5 ([results](#phase-gates)).
-- **Now:** phase 7, leanVRF. The rest of phase 6 needs this repository to be public.
+- **Done:** phases 1 to 5, and 7 ([results](#phase-gates)).
+- **Now:** X-072. The rest of phase 6 needs this repository to be public.
 - **X-068:** done on a local branch of `orb-devnet-1`: same keys, signatures and key files as leanVM, and
   its tests pass. It cannot be pushed while this repository is private. `pq-devnet-5` first needs leanVM
   0.26. A signer keeps 48 KiB for each key, which may be too much for thousands of validators.
@@ -95,6 +95,12 @@ In this order. A lower one waits when it conflicts with a higher one.
 - **Phase 5, 2026-12-28: passed.** G1 to G5 are proven for the default build, except that threads are
   assumed to return what one does, and tested. Each operation is measured against leanVM. The next phase
   is still the right one.
+- **Phase 7, 2026-12-28: passed.** `vrf` gives the roots, proofs and caches of leanVM on 13 keys, 37 proofs and 99
+  verdicts, and is proven equal to the Lean specification for every seed, range of slots and input. Threads are
+  assumed to return what one does, and tested. On one thread it is faster than leanVM and eth-xmss-vrf at every
+  operation, on Arm, AVX2 and AVX-512 ([numbers](README.md#speed)). An independent review found no fault in the
+  Rust. It found that the theorems said too little about a cache from somebody else and about a key generation
+  that goes on from wrong nodes; both are proven now. The next work is what is left of phase 6.
 
 ## Tasks
 
@@ -105,7 +111,6 @@ IDs are never reused. A finished task moves to the changelog.
 | X-068 | ethlambda's PQ branches run libxmss | Their tests pass, on a branch that anyone can build | X-051 |
 | X-051 | Switch CI on when the repository goes public | All jobs pass on `main`; `main` is protected | |
 | X-072 | Win back the 2% that Arm's key generation lost to X-071 | A leaf on an M3 Pro takes no longer than before it, and nothing else gets slower | |
-| X-070 | leanVRF in Rust | Same roots, proofs and caches as leanVM's `lean_vrf`. Proven equal to X-069 and never to panic. Key generation on several threads, that can stop and go on. Every operation measured against leanVM and eth-xmss-vrf on Arm, AVX2 and AVX-512 | |
 
 ## Not planned
 
