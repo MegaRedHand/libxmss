@@ -91,8 +91,7 @@ IDs are never reused. A finished task moves to the changelog.
 
 | ID | Task | Done when | Needs |
 |---|---|---|---|
-| X-012 | Clean baseline of leanVM on an idle machine | Numbers for each operation, on Arm and on x86-64 (`tools/cross-check`, `bench`) | |
-| X-030 | NEON+SHA3 kernel | Phase 4 exit criteria | X-012 |
+| X-012 | Clean baseline of leanVM on an idle machine | Numbers for each operation on x86-64 (`tools/cross-check`, `bench`). Arm is done | |
 | X-031 | AVX-512 kernel | Phase 4 exit criteria | X-012 |
 | X-032 | AVX2 kernel | Phase 4 exit criteria | X-012 |
 | X-063 | Instruction models against CPUs | Each model equals the real instruction on edge and random inputs; the x86 ones also proven equal to Kraken's semantics where Kraken has them; `planted_bugs.py` plants bugs in the models | |

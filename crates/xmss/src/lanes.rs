@@ -223,18 +223,29 @@ fn secrets<S: Lane>(p: &[u64; 3], seed: &[u64; 4], e: S) -> [S; SECRET_WORDS] {
     out
 }
 
-/// The end of a chain, from its start.
+/// The ends of chains `i` and `i + 1`, from their starts. The two take turns, so that no hash waits for
+/// the one before it, and the CPU starts it early.
 #[inline(always)]
-fn whole_chain<S: Lane>(p: &[u64; 3], e: S, i: usize, start: Value<S>) -> Value<S> {
+fn two_chains<S: Lane>(
+    p: &[u64; 3],
+    e: S,
+    i: usize,
+    a: Value<S>,
+    b: Value<S>,
+) -> (Value<S>, Value<S>) {
     let p = splat(p);
-    let chain = S::splat(swap(i as u32));
-    let mut v = start;
+    let chain_a = S::splat(swap(i as u32));
+    let chain_b = S::splat(swap(i as u32 + 1));
+    let mut a = a;
+    let mut b = b;
     let mut j = 0u32;
     while j < 3 {
-        v = chain_step(&p, e, chain, S::splat(swap(j)), &v);
+        let position = S::splat(swap(j));
+        a = chain_step(&p, e, chain_a, position, &a);
+        b = chain_step(&p, e, chain_b, position, &b);
         j += 1;
     }
-    v
+    (a, b)
 }
 
 /// The padded message of the leaves `e`, with zeros for the chain ends.
@@ -286,9 +297,10 @@ pub fn leaves<S: Lane>(p: &[u64; 3], seed: &[u64; 4], first: u32) -> Value<S> {
     let mut message = leaf_message(&splat(p), e);
     let mut i = 0;
     while i < V {
-        let end = whole_chain(p, e, i, take(&starts, i));
-        put(&mut message, 42 + N * i, &end);
-        i += 1;
+        let (a, b) = two_chains(p, e, i, take(&starts, i), take(&starts, i + 1));
+        put(&mut message, 42 + N * i, &a);
+        put(&mut message, 42 + N * (i + 1), &b);
+        i += 2;
     }
     hash_leaf(&message)
 }

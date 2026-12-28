@@ -53,7 +53,7 @@ structure kernels.Lane (Self : Type _) where
   chi : Self → Self → Self → Result Self
 
 /-- [libxmss::lanes::Counter]
-    Source: 'crates/xmss/src/lanes.rs', lines 416:0-420:1
+    Source: 'crates/xmss/src/lanes.rs', lines 428:0-432:1
     Visibility: public -/
 structure lanes.Counter where
   high : Std.U32
@@ -61,14 +61,14 @@ structure lanes.Counter where
   low : Std.U64
 
 /-- [libxmss::lanes::Group]
-    Source: 'crates/xmss/src/lanes.rs', lines 577:0-582:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 589:0-594:1 -/
 structure lanes.Group where
   chains : Array Std.Usize 8#usize
   count : Std.Usize
   next : Std.Usize
 
 /-- [libxmss::lanes::Chains]
-    Source: 'crates/xmss/src/lanes.rs', lines 569:0-573:1
+    Source: 'crates/xmss/src/lanes.rs', lines 581:0-585:1
     Visibility: public -/
 structure lanes.Chains where
   values : Array (Array Std.U64 3#usize) 640#usize
@@ -76,7 +76,7 @@ structure lanes.Chains where
   «to» : Array Std.U8 640#usize
 
 /-- [libxmss::lanes::Step]
-    Source: 'crates/xmss/src/lanes.rs', lines 605:0-610:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 617:0-622:1 -/
 structure lanes.Step (S : Type _) where
   p : Array S 3#usize
   e : S
@@ -84,14 +84,14 @@ structure lanes.Step (S : Type _) where
   value : Array S 3#usize
 
 /-- [libxmss::lanes::Key]
-    Source: 'crates/xmss/src/lanes.rs', lines 562:0-565:1
+    Source: 'crates/xmss/src/lanes.rs', lines 574:0-577:1
     Visibility: public -/
 structure lanes.Key where
   p : Array Std.U64 3#usize
   e : Std.U32
 
 /-- [libxmss::lanes::Claim]
-    Source: 'crates/xmss/src/lanes.rs', lines 699:0-707:1
+    Source: 'crates/xmss/src/lanes.rs', lines 711:0-719:1
     Visibility: public -/
 structure lanes.Claim where
   key : lanes.Key

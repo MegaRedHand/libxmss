@@ -13,45 +13,61 @@ open Keygen (node)
 variable {S : Type} [Inhabited S] {L : kernels.Lane S} (K : Lawful L)
 
 include K in
-theorem whole_chain_loop.spec (n : ℕ) (e : S) (p : Array S 3#usize) (chain : S)
-    (v : Array S 3#usize) (j : Std.U32) (h : j.val + n = 3) :
-    lanes.whole_chain_loop L e p chain v j ⦃ r => ∀ k < K.width, ∀ (P x : Bytes) (e' i' : ℕ),
-      e' < 2 ^ 32 → i' < 2 ^ 32 → K.Holds p k P → K.Holds v k x → K.lane e k = field e' →
-      K.lane chain k = field i' → K.Holds r k (run (Spec.chain P e' i' x j.val 3)) ⦄ := by
-  induction n generalizing v j with
+theorem two_chains_loop.spec (n : ℕ) (e : S) (p : Array S 3#usize) (chain_a chain_b : S)
+    (a b : Array S 3#usize) (j : Std.U32) (h : j.val + n = 3) :
+    lanes.two_chains_loop L e p chain_a chain_b a b j ⦃ r => ∀ k < K.width,
+      ∀ (P : Bytes) (e' : ℕ), e' < 2 ^ 32 → K.Holds p k P → K.lane e k = field e' →
+        (∀ (x : Bytes) (i' : ℕ), i' < 2 ^ 32 → K.Holds a k x → K.lane chain_a k = field i' →
+          K.Holds r.1 k (run (Spec.chain P e' i' x j.val 3))) ∧
+        ∀ (x : Bytes) (i' : ℕ), i' < 2 ^ 32 → K.Holds b k x → K.lane chain_b k = field i' →
+          K.Holds r.2 k (run (Spec.chain P e' i' x j.val 3)) ⦄ := by
+  induction n generalizing a b j with
   | zero =>
-    rw [lanes.whole_chain_loop, ite_eq_right (by scalar_tac), WP.spec_ok]
-    intro k hk P x e' i' he hi hp hv hle hli
-    rwa [Wots.run_chain_done _ _ _ _ _ _ (by omega)]
+    rw [lanes.two_chains_loop, ite_eq_right (by scalar_tac), WP.spec_ok]
+    intro k hk P e' he hp hle
+    constructor <;> intro x i' hi hv hli <;> rwa [Wots.run_chain_done _ _ _ _ _ _ (by omega)]
   | succ n ih =>
-    rw [lanes.whole_chain_loop, ite_eq_left (by scalar_tac)]
+    rw [lanes.two_chains_loop, ite_eq_left (by scalar_tac)]
     refine WP.spec_bind (swap.spec j) fun i hi ↦ ?_
     refine WP.spec_bind (K.splat i) fun t ht ↦ ?_
-    refine WP.spec_bind (chain_step.spec K p v e chain t) fun v1 hv1 ↦ ?_
+    refine WP.spec_bind (chain_step.spec K p a e chain_a t) fun a1 ha1 ↦ ?_
+    refine WP.spec_bind (chain_step.spec K p b e chain_b t) fun b1 hb1 ↦ ?_
     refine WP.spec_bind (UScalar.add_spec (by scalar_tac)) fun j1 hj1 ↦ ?_
     have hj1 : j1.val = j.val + 1 := by simpa using hj1
-    refine WP.spec_mono (ih v1 j1 (by omega)) fun r hr ↦ ?_
-    intro k hk P x e' i' he hi' hp hv hle hli
-    rw [Wots.run_chain_step _ _ _ _ _ _ (by omega : j.val < 3), ← hj1]
-    exact hr k hk P _ e' i' he hi' hp (hv1 k hk P x e' i' j.val he hi' (by omega) hp hv hle hli
-      (by rw [ht k hk, hi])) hle hli
+    refine WP.spec_mono (ih a1 b1 j1 (by omega)) fun r hr k hk P e' he hp hle ↦ ?_
+    obtain ⟨r1, r2⟩ := hr k hk P e' he hp hle
+    have hlt : j.val < 3 := by omega
+    constructor <;> intro x i' hi' hv hli <;>
+      rw [Wots.run_chain_step _ _ _ _ _ _ hlt, ← hj1]
+    · exact r1 _ i' hi' (ha1 k hk P x e' i' j.val he hi' (by omega) hp hv hle hli
+        (by rw [ht k hk, hi])) hli
+    · exact r2 _ i' hi' (hb1 k hk P x e' i' j.val he hi' (by omega) hp hv hle hli
+        (by rw [ht k hk, hi])) hli
 
 include K in
-/-- The end of chain `i` of the key in each lane. -/
-theorem whole_chain.spec (p : Array Std.U64 3#usize) (P : Bytes) (hp : Holds p P) (e : S)
-    (i : Std.Usize) (hi : i.val < 80) (start : Array S 3#usize) :
-    lanes.whole_chain L p e i start ⦃ r => ∀ k < K.width, ∀ (x : Bytes) (e' : ℕ),
-      e' < 2 ^ 32 → K.Holds start k x → K.lane e k = field e' →
-      K.Holds r k (run (Spec.chain P e' i.val x 0 3)) ⦄ := by
-  rw [lanes.whole_chain]
+/-- The ends of chains `i` and `i + 1` of the key in each lane. -/
+theorem two_chains.spec (p : Array Std.U64 3#usize) (P : Bytes) (hp : Holds p P) (e : S)
+    (i : Std.Usize) (hi : i.val + 1 < 80) (a b : Array S 3#usize) :
+    lanes.two_chains L p e i a b ⦃ r => ∀ k < K.width, ∀ e' < 2 ^ 32, K.lane e k = field e' →
+      (∀ x, K.Holds a k x → K.Holds r.1 k (run (Spec.chain P e' i.val x 0 3))) ∧
+      ∀ x, K.Holds b k x → K.Holds r.2 k (run (Spec.chain P e' (i.val + 1) x 0 3)) ⦄ := by
+  have hc := cast_u32.spec i (by omega)
+  rw [lanes.two_chains]
   refine WP.spec_bind (lanes_splat.spec K p P hp) fun p1 hp1 ↦ ?_
   simp only [lift, bind_ok]
   refine WP.spec_bind (swap.spec _) fun i2 hi2 ↦ ?_
-  refine WP.spec_bind (K.splat i2) fun c hc ↦ ?_
-  rw [cast_u32.spec i (by omega)] at hi2
-  refine WP.spec_mono (whole_chain_loop.spec K 3 e p1 c start 0#u32 (by simp)) fun r hr ↦ ?_
-  intro k hk x e' he hx hle
-  exact hr k hk P x e' i.val he (by omega) (hp1 k hk) hx hle (by rw [hc k hk, hi2])
+  refine WP.spec_bind (K.splat i2) fun ca hca ↦ ?_
+  refine WP.spec_bind (UScalar.add_spec (by rw [hc]; scalar_tac)) fun i4 hi4 ↦ ?_
+  have hi4 : i4.val = i.val + 1 := by rw [hc] at hi4; simpa using hi4
+  refine WP.spec_bind (swap.spec i4) fun i5 hi5 ↦ ?_
+  refine WP.spec_bind (K.splat i5) fun cb hcb ↦ ?_
+  rw [hc] at hi2
+  rw [hi4] at hi5
+  refine WP.spec_mono (two_chains_loop.spec K 3 e p1 ca cb a b 0#u32 (by simp))
+    fun r hr k hk e' he hle ↦ ?_
+  obtain ⟨r1, r2⟩ := hr k hk P e' he (hp1 k hk) hle
+  exact ⟨fun x hx ↦ r1 x i.val (by omega) hx (by rw [hca k hk, hi2]),
+    fun x hx ↦ r2 x (i.val + 1) (by omega) hx (by rw [hcb k hk, hi5])⟩
 
 /-- The ends of the chains below `n` of key `e`. -/
 def ends (P S : Bytes) (e n : ℕ) : List Bytes :=
@@ -88,7 +104,7 @@ theorem leaves_loop'.spec (n : ℕ) (p : Array Std.U64 3#usize) (P seed : Bytes)
     (e : S) (starts : Array S 204#usize)
     (hs : ∀ i : Std.Usize, i.val < 80 → lanes.take L starts i ⦃ v => ∀ k < K.width, ∀ e' < 2 ^ 32,
       K.lane e k = field e' → K.Holds v k ((run (Spec.wotsSecrets P seed e')).getD i.val []) ⦄)
-    (m : Array S 221#usize) (i : Std.Usize) (h : i.val + n = 80)
+    (m : Array S 221#usize) (i : Std.Usize) (h : i.val + 2 * n = 80)
     (hm : ∀ k < K.width, ∀ e' < 2 ^ 32, K.lane e k = field e' →
       Filled K m k P e' (ends P seed e' i.val)) :
     lanes.leaves_loop L p e starts m i ⦃ r => ∀ k < K.width, ∀ e' < 2 ^ 32, K.lane e k = field e' →
@@ -101,18 +117,30 @@ theorem leaves_loop'.spec (n : ℕ) (p : Array Std.U64 3#usize) (P seed : Bytes)
     have hi : i.val < 80 := by omega
     rw [lanes.leaves_loop, ite_eq_left (Wots.lt_V.2 hi)]
     refine WP.spec_bind (hs i hi) fun a ha ↦ ?_
-    refine WP.spec_bind (whole_chain.spec K p P hp e i hi a) fun v hv ↦ ?_
-    refine WP.spec_bind (UScalar.mul_spec (by simp only [hash.N]; scalar_tac)) fun i1 hi1 ↦ ?_
-    have hi1 : i1.val = 20 * i.val := by simpa [hash.N] using hi1
-    refine WP.spec_bind (UScalar.add_spec (by scalar_tac)) fun i2 hi2 ↦ ?_
-    have hi2 : i2.val = 42 + 20 * i.val := by rw [hi2, hi1]; rfl
-    refine WP.spec_bind (put.spec K m i.val hi i2 hi2 v) fun m1 hm1 ↦ ?_
+    refine WP.spec_bind (UScalar.add_spec (by scalar_tac)) fun i1 hi1 ↦ ?_
+    have hi1 : i1.val = i.val + 1 := by simpa using hi1
+    refine WP.spec_bind (hs i1 (by omega)) fun b hb ↦ ?_
+    refine WP.spec_bind (two_chains.spec K p P hp e i (by omega) a b) ?_
+    rintro ⟨v, w⟩ hvw
+    refine WP.spec_bind (UScalar.mul_spec (by simp only [hash.N]; scalar_tac)) fun i2 hi2 ↦ ?_
+    have hi2 : i2.val = 20 * i.val := by simpa [hash.N] using hi2
     refine WP.spec_bind (UScalar.add_spec (by scalar_tac)) fun i3 hi3 ↦ ?_
-    have hi3 : i3.val = i.val + 1 := by simpa using hi3
-    refine ih m1 i3 (by omega) fun k hk e' he hle ↦ ?_
-    rw [hi3, ends_succ]
-    exact hm1 k hk P e' _ _ (by simp [ends]) (hm k hk e' he hle)
-      (hv k hk _ e' he (ha k hk e' he hle) hle)
+    have hi3 : i3.val = 42 + 20 * i.val := by rw [hi3, hi2]; rfl
+    refine WP.spec_bind (put.spec K m i.val hi i3 hi3 v) fun m1 hm1 ↦ ?_
+    refine WP.spec_bind (UScalar.mul_spec (by simp only [hash.N]; scalar_tac)) fun i4 hi4 ↦ ?_
+    have hi4 : i4.val = 20 * (i.val + 1) := by rw [← hi1]; simpa [hash.N] using hi4
+    refine WP.spec_bind (UScalar.add_spec (by scalar_tac)) fun i5 hi5 ↦ ?_
+    have hi5 : i5.val = 42 + 20 * (i.val + 1) := by rw [hi5, hi4]; rfl
+    refine WP.spec_bind (put.spec K m1 (i.val + 1) (by omega) i5 hi5 w) fun m2 hm2 ↦ ?_
+    refine WP.spec_bind (UScalar.add_spec (by scalar_tac)) fun i6 hi6 ↦ ?_
+    have hi6 : i6.val = i.val + 1 + 1 := by simpa using hi6
+    refine ih m2 i6 (by omega) fun k hk e' he hle ↦ ?_
+    obtain ⟨h1, h2⟩ := hvw k hk e' he hle
+    have hb := hb k hk e' he hle
+    rw [hi1] at hb
+    rw [hi6, ends_succ, ends_succ]
+    exact hm2 k hk P e' _ _ (by simp [ends]) (hm1 k hk P e' _ _ (by simp [ends])
+      (hm k hk e' he hle) (h1 _ (ha k hk e' he hle))) (h2 _ hb)
 
 include K in
 /-- `seed_words` does not fail. -/
@@ -135,7 +163,7 @@ theorem lanes_leaves.spec (p : Array Std.U64 3#usize) (P : Bytes) (hp : Holds p 
   refine WP.spec_bind h1 fun starts hst ↦ ?_
   refine WP.spec_bind (lanes_splat.spec K p P hp) fun a ha ↦ ?_
   refine WP.spec_bind (leaf_message.spec K a e) fun m hm ↦ ?_
-  refine WP.spec_bind (leaves_loop'.spec K 80 p P _ hp e starts hst m 0#usize (by simp)
+  refine WP.spec_bind (leaves_loop'.spec K 40 p P _ hp e starts hst m 0#usize (by simp)
     fun k hk e' he' hle ↦ hm k hk P e' he' (ha k hk) hle) fun m1 hm1 ↦ ?_
   refine WP.spec_mono (hash_leaf.spec K m1) fun r hr k hk ↦ ?_
   rw [node_zero]

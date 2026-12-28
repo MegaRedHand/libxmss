@@ -2,9 +2,20 @@
 
 ## Unreleased
 
+- X-030: key generation advances two chains in turn, so that no hash waits for the one before it: 20.4 to
+  16.0 us a leaf on an M3 Pro. Before, leanVM took 19.8 us in the same run. With AVX2 it is 1% to 2% slower.
+- X-012, X-030: libxmss and leanVM on an M3 Pro, the middle of three runs with the CPU 93% to 95% idle
+  (`bench` in `tools/cross-check`, with `RAYON_NUM_THREADS=1` for one thread). leanVM used one thread in both.
+
+  | | libxmss, 1 thread | libxmss, 11 threads | leanVM |
+  |---|---|---|---|
+  | Key generation, a leaf | 16.0 us | 2.89 us | 19.6 us |
+  | Signing, average of 64 | 5.19 ms | 0.86 ms | 26.0 ms |
+  | Verification | 12.0 us | | 14.1 us |
+  | Verification, in batches of 64 | 8.2 us | | 14.1 us |
 - X-032: with AVX2, a signature on its own is verified with one-lane code where the hashes depend on each
   other: 37.1 to 29.3 us. Before it was slower than leanVM. On a Ryzen 5 3600, one thread, against leanVM:
-  key generation 34.3 and 49.4 us a leaf, signing 10.1 and 64.3 ms, verification 29.3 and 33.0 us, and
+  key generation 34.9 and 49.8 us a leaf (after X-030's change), signing 10.1 and 64.3 ms, verification 29.3 and 33.0 us, and
   17.7 us a signature in batches of 64. Provisional: other programs ran on the other cores
   (`RAYON_NUM_THREADS=1 taskset -c 11 bench`, both built for `x86-64-v3`).
 - X-063: the models of the AVX2 kernel's instructions agree with that CPU on 41,472 runs, and the tests pass
