@@ -78,4 +78,5 @@ impl Lane for __m256i {
     }
 }
 
-entry_points!(__m256i, u64, "avx2");
+// BMI is for the single lane: `andn` and `rorx`.
+entry_points!(__m256i, u64, "avx2,bmi1,bmi2");

@@ -63,7 +63,7 @@ def core.core_arch.x86.__m512i.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [libxmss::dispatch::{libxmss::dispatch::Engine}::width]:
-    Source: 'crates/xmss/src/dispatch.rs', lines 68:4-78:5
+    Source: 'crates/xmss/src/dispatch.rs', lines 75:4-85:5
     Visibility: public -/
 def dispatch.Engine.width (self : dispatch.Engine) : Result Std.Usize := do
   match self with
@@ -217,12 +217,151 @@ def lanes.low_half
   kernelsLaneInst.shr t 32#u32
 
 /-- [libxmss::kernels::round]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 69:0-132:1
-    Visibility: public -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 85:0-192:1 -/
 def kernels.round
   {S : Type _} (LaneInst : kernels.Lane S) (a : Array S 25#usize)
-  (rc : Std.U64) :
-  Result (Array S 25#usize)
+  (c : Array S 5#usize) (rc : Std.U64) (out : Array S 25#usize) :
+  Result ((Array S 5#usize) × (Array S 25#usize))
+  := do
+  let t ← Array.index_usize c 4#usize
+  let t1 ← Array.index_usize c 1#usize
+  let d0 ← LaneInst.xor_rotated t t1
+  let t2 ← Array.index_usize c 0#usize
+  let t3 ← Array.index_usize c 2#usize
+  let d1 ← LaneInst.xor_rotated t2 t3
+  let t4 ← Array.index_usize c 3#usize
+  let d2 ← LaneInst.xor_rotated t1 t4
+  let d3 ← LaneInst.xor_rotated t3 t
+  let d4 ← LaneInst.xor_rotated t4 t2
+  let t5 ← Array.index_usize a 0#usize
+  let b0 ← LaneInst.xor t5 d0
+  let t6 ← Array.index_usize a 6#usize
+  let b1 ← LaneInst.xor_rotate 44#i32 20#i32 t6 d1
+  let t7 ← Array.index_usize a 12#usize
+  let b2 ← LaneInst.xor_rotate 43#i32 21#i32 t7 d2
+  let t8 ← Array.index_usize a 18#usize
+  let b3 ← LaneInst.xor_rotate 21#i32 43#i32 t8 d3
+  let t9 ← Array.index_usize a 24#usize
+  let b4 ← LaneInst.xor_rotate 14#i32 50#i32 t9 d4
+  let t10 ← LaneInst.chi b0 b1 b2
+  let t11 ← LaneInst.splat rc
+  let e0 ← LaneInst.xor t10 t11
+  let e1 ← LaneInst.chi b1 b2 b3
+  let e2 ← LaneInst.chi b2 b3 b4
+  let e3 ← LaneInst.chi b3 b4 b0
+  let e4 ← LaneInst.chi b4 b0 b1
+  let out1 ← Array.update out 0#usize e0
+  let out2 ← Array.update out1 1#usize e1
+  let out3 ← Array.update out2 2#usize e2
+  let out4 ← Array.update out3 3#usize e3
+  let out5 ← Array.update out4 4#usize e4
+  let t12 ← Array.index_usize a 3#usize
+  let b01 ← LaneInst.xor_rotate 28#i32 36#i32 t12 d3
+  let t13 ← Array.index_usize a 9#usize
+  let b11 ← LaneInst.xor_rotate 20#i32 44#i32 t13 d4
+  let t14 ← Array.index_usize a 10#usize
+  let b21 ← LaneInst.xor_rotate 3#i32 61#i32 t14 d0
+  let t15 ← Array.index_usize a 16#usize
+  let b31 ← LaneInst.xor_rotate 45#i32 19#i32 t15 d1
+  let t16 ← Array.index_usize a 22#usize
+  let b41 ← LaneInst.xor_rotate 61#i32 3#i32 t16 d2
+  let e01 ← LaneInst.chi b01 b11 b21
+  let e11 ← LaneInst.chi b11 b21 b31
+  let e21 ← LaneInst.chi b21 b31 b41
+  let e31 ← LaneInst.chi b31 b41 b01
+  let e41 ← LaneInst.chi b41 b01 b11
+  let out6 ← Array.update out5 5#usize e01
+  let out7 ← Array.update out6 6#usize e11
+  let out8 ← Array.update out7 7#usize e21
+  let out9 ← Array.update out8 8#usize e31
+  let out10 ← Array.update out9 9#usize e41
+  let c0 ← LaneInst.xor e0 e01
+  let c1 ← LaneInst.xor e1 e11
+  let c2 ← LaneInst.xor e2 e21
+  let c3 ← LaneInst.xor e3 e31
+  let c4 ← LaneInst.xor e4 e41
+  let t17 ← Array.index_usize a 1#usize
+  let b02 ← LaneInst.xor_rotate 1#i32 63#i32 t17 d1
+  let t18 ← Array.index_usize a 7#usize
+  let b12 ← LaneInst.xor_rotate 6#i32 58#i32 t18 d2
+  let t19 ← Array.index_usize a 13#usize
+  let b22 ← LaneInst.xor_rotate 25#i32 39#i32 t19 d3
+  let t20 ← Array.index_usize a 19#usize
+  let b32 ← LaneInst.xor_rotate 8#i32 56#i32 t20 d4
+  let t21 ← Array.index_usize a 20#usize
+  let b42 ← LaneInst.xor_rotate 18#i32 46#i32 t21 d0
+  let e02 ← LaneInst.chi b02 b12 b22
+  let e12 ← LaneInst.chi b12 b22 b32
+  let e22 ← LaneInst.chi b22 b32 b42
+  let e32 ← LaneInst.chi b32 b42 b02
+  let e42 ← LaneInst.chi b42 b02 b12
+  let out11 ← Array.update out10 10#usize e02
+  let out12 ← Array.update out11 11#usize e12
+  let out13 ← Array.update out12 12#usize e22
+  let out14 ← Array.update out13 13#usize e32
+  let out15 ← Array.update out14 14#usize e42
+  let c01 ← LaneInst.xor c0 e02
+  let c11 ← LaneInst.xor c1 e12
+  let c21 ← LaneInst.xor c2 e22
+  let c31 ← LaneInst.xor c3 e32
+  let c41 ← LaneInst.xor c4 e42
+  let t22 ← Array.index_usize a 4#usize
+  let b03 ← LaneInst.xor_rotate 27#i32 37#i32 t22 d4
+  let t23 ← Array.index_usize a 5#usize
+  let b13 ← LaneInst.xor_rotate 36#i32 28#i32 t23 d0
+  let t24 ← Array.index_usize a 11#usize
+  let b23 ← LaneInst.xor_rotate 10#i32 54#i32 t24 d1
+  let t25 ← Array.index_usize a 17#usize
+  let b33 ← LaneInst.xor_rotate 15#i32 49#i32 t25 d2
+  let t26 ← Array.index_usize a 23#usize
+  let b43 ← LaneInst.xor_rotate 56#i32 8#i32 t26 d3
+  let e03 ← LaneInst.chi b03 b13 b23
+  let e13 ← LaneInst.chi b13 b23 b33
+  let e23 ← LaneInst.chi b23 b33 b43
+  let e33 ← LaneInst.chi b33 b43 b03
+  let e43 ← LaneInst.chi b43 b03 b13
+  let out16 ← Array.update out15 15#usize e03
+  let out17 ← Array.update out16 16#usize e13
+  let out18 ← Array.update out17 17#usize e23
+  let out19 ← Array.update out18 18#usize e33
+  let out20 ← Array.update out19 19#usize e43
+  let c02 ← LaneInst.xor c01 e03
+  let c12 ← LaneInst.xor c11 e13
+  let c22 ← LaneInst.xor c21 e23
+  let c32 ← LaneInst.xor c31 e33
+  let c42 ← LaneInst.xor c41 e43
+  let t27 ← Array.index_usize a 2#usize
+  let b04 ← LaneInst.xor_rotate 62#i32 2#i32 t27 d2
+  let t28 ← Array.index_usize a 8#usize
+  let b14 ← LaneInst.xor_rotate 55#i32 9#i32 t28 d3
+  let t29 ← Array.index_usize a 14#usize
+  let b24 ← LaneInst.xor_rotate 39#i32 25#i32 t29 d4
+  let t30 ← Array.index_usize a 15#usize
+  let b34 ← LaneInst.xor_rotate 41#i32 23#i32 t30 d0
+  let t31 ← Array.index_usize a 21#usize
+  let b44 ← LaneInst.xor_rotate 2#i32 62#i32 t31 d1
+  let e04 ← LaneInst.chi b04 b14 b24
+  let e14 ← LaneInst.chi b14 b24 b34
+  let e24 ← LaneInst.chi b24 b34 b44
+  let e34 ← LaneInst.chi b34 b44 b04
+  let e44 ← LaneInst.chi b44 b04 b14
+  let out21 ← Array.update out20 20#usize e04
+  let out22 ← Array.update out21 21#usize e14
+  let out23 ← Array.update out22 22#usize e24
+  let out24 ← Array.update out23 23#usize e34
+  let out25 ← Array.update out24 24#usize e44
+  let c03 ← LaneInst.xor c02 e04
+  let c13 ← LaneInst.xor c12 e14
+  let c23 ← LaneInst.xor c22 e24
+  let c33 ← LaneInst.xor c32 e34
+  let c43 ← LaneInst.xor c42 e44
+  ok (Array.make 5#usize [ c03, c13, c23, c33, c43 ], out25)
+
+/-- [libxmss::kernels::parities]:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 69:0-77:1 -/
+def kernels.parities
+  {S : Type _} (LaneInst : kernels.Lane S) (a : Array S 25#usize) :
+  Result (Array S 5#usize)
   := do
   let t ← Array.index_usize a 0#usize
   let t1 ← Array.index_usize a 5#usize
@@ -230,97 +369,36 @@ def kernels.round
   let t3 ← LaneInst.xor3 t t1 t2
   let t4 ← Array.index_usize a 15#usize
   let t5 ← Array.index_usize a 20#usize
-  let c0 ← LaneInst.xor3 t3 t4 t5
-  let t6 ← Array.index_usize a 1#usize
-  let t7 ← Array.index_usize a 6#usize
-  let t8 ← Array.index_usize a 11#usize
-  let t9 ← LaneInst.xor3 t6 t7 t8
-  let t10 ← Array.index_usize a 16#usize
-  let t11 ← Array.index_usize a 21#usize
-  let c1 ← LaneInst.xor3 t9 t10 t11
-  let t12 ← Array.index_usize a 2#usize
-  let t13 ← Array.index_usize a 7#usize
-  let t14 ← Array.index_usize a 12#usize
-  let t15 ← LaneInst.xor3 t12 t13 t14
-  let t16 ← Array.index_usize a 17#usize
-  let t17 ← Array.index_usize a 22#usize
-  let c2 ← LaneInst.xor3 t15 t16 t17
-  let t18 ← Array.index_usize a 3#usize
-  let t19 ← Array.index_usize a 8#usize
-  let t20 ← Array.index_usize a 13#usize
-  let t21 ← LaneInst.xor3 t18 t19 t20
-  let t22 ← Array.index_usize a 18#usize
-  let t23 ← Array.index_usize a 23#usize
-  let c3 ← LaneInst.xor3 t21 t22 t23
-  let t24 ← Array.index_usize a 4#usize
-  let t25 ← Array.index_usize a 9#usize
-  let t26 ← Array.index_usize a 14#usize
+  let t6 ← LaneInst.xor3 t3 t4 t5
+  let t7 ← Array.index_usize a 1#usize
+  let t8 ← Array.index_usize a 6#usize
+  let t9 ← Array.index_usize a 11#usize
+  let t10 ← LaneInst.xor3 t7 t8 t9
+  let t11 ← Array.index_usize a 16#usize
+  let t12 ← Array.index_usize a 21#usize
+  let t13 ← LaneInst.xor3 t10 t11 t12
+  let t14 ← Array.index_usize a 2#usize
+  let t15 ← Array.index_usize a 7#usize
+  let t16 ← Array.index_usize a 12#usize
+  let t17 ← LaneInst.xor3 t14 t15 t16
+  let t18 ← Array.index_usize a 17#usize
+  let t19 ← Array.index_usize a 22#usize
+  let t20 ← LaneInst.xor3 t17 t18 t19
+  let t21 ← Array.index_usize a 3#usize
+  let t22 ← Array.index_usize a 8#usize
+  let t23 ← Array.index_usize a 13#usize
+  let t24 ← LaneInst.xor3 t21 t22 t23
+  let t25 ← Array.index_usize a 18#usize
+  let t26 ← Array.index_usize a 23#usize
   let t27 ← LaneInst.xor3 t24 t25 t26
-  let t28 ← Array.index_usize a 19#usize
-  let t29 ← Array.index_usize a 24#usize
-  let c4 ← LaneInst.xor3 t27 t28 t29
-  let d0 ← LaneInst.xor_rotated c4 c1
-  let d1 ← LaneInst.xor_rotated c0 c2
-  let d2 ← LaneInst.xor_rotated c1 c3
-  let d3 ← LaneInst.xor_rotated c2 c4
-  let d4 ← LaneInst.xor_rotated c3 c0
-  let b0 ← LaneInst.xor t d0
-  let b1 ← LaneInst.xor_rotate 44#i32 20#i32 t7 d1
-  let b2 ← LaneInst.xor_rotate 43#i32 21#i32 t14 d2
-  let b3 ← LaneInst.xor_rotate 21#i32 43#i32 t22 d3
-  let b4 ← LaneInst.xor_rotate 14#i32 50#i32 t29 d4
-  let b5 ← LaneInst.xor_rotate 28#i32 36#i32 t18 d3
-  let b6 ← LaneInst.xor_rotate 20#i32 44#i32 t25 d4
-  let b7 ← LaneInst.xor_rotate 3#i32 61#i32 t2 d0
-  let b8 ← LaneInst.xor_rotate 45#i32 19#i32 t10 d1
-  let b9 ← LaneInst.xor_rotate 61#i32 3#i32 t17 d2
-  let b10 ← LaneInst.xor_rotate 1#i32 63#i32 t6 d1
-  let b11 ← LaneInst.xor_rotate 6#i32 58#i32 t13 d2
-  let b12 ← LaneInst.xor_rotate 25#i32 39#i32 t20 d3
-  let b13 ← LaneInst.xor_rotate 8#i32 56#i32 t28 d4
-  let b14 ← LaneInst.xor_rotate 18#i32 46#i32 t5 d0
-  let b15 ← LaneInst.xor_rotate 27#i32 37#i32 t24 d4
-  let b16 ← LaneInst.xor_rotate 36#i32 28#i32 t1 d0
-  let b17 ← LaneInst.xor_rotate 10#i32 54#i32 t8 d1
-  let b18 ← LaneInst.xor_rotate 15#i32 49#i32 t16 d2
-  let b19 ← LaneInst.xor_rotate 56#i32 8#i32 t23 d3
-  let b20 ← LaneInst.xor_rotate 62#i32 2#i32 t12 d2
-  let b21 ← LaneInst.xor_rotate 55#i32 9#i32 t19 d3
-  let b22 ← LaneInst.xor_rotate 39#i32 25#i32 t26 d4
-  let b23 ← LaneInst.xor_rotate 41#i32 23#i32 t4 d0
-  let b24 ← LaneInst.xor_rotate 2#i32 62#i32 t11 d1
-  let t30 ← LaneInst.chi b0 b1 b2
-  let t31 ← LaneInst.splat rc
-  let t32 ← LaneInst.xor t30 t31
-  let t33 ← LaneInst.chi b1 b2 b3
-  let t34 ← LaneInst.chi b2 b3 b4
-  let t35 ← LaneInst.chi b3 b4 b0
-  let t36 ← LaneInst.chi b4 b0 b1
-  let t37 ← LaneInst.chi b5 b6 b7
-  let t38 ← LaneInst.chi b6 b7 b8
-  let t39 ← LaneInst.chi b7 b8 b9
-  let t40 ← LaneInst.chi b8 b9 b5
-  let t41 ← LaneInst.chi b9 b5 b6
-  let t42 ← LaneInst.chi b10 b11 b12
-  let t43 ← LaneInst.chi b11 b12 b13
-  let t44 ← LaneInst.chi b12 b13 b14
-  let t45 ← LaneInst.chi b13 b14 b10
-  let t46 ← LaneInst.chi b14 b10 b11
-  let t47 ← LaneInst.chi b15 b16 b17
-  let t48 ← LaneInst.chi b16 b17 b18
-  let t49 ← LaneInst.chi b17 b18 b19
-  let t50 ← LaneInst.chi b18 b19 b15
-  let t51 ← LaneInst.chi b19 b15 b16
-  let t52 ← LaneInst.chi b20 b21 b22
-  let t53 ← LaneInst.chi b21 b22 b23
-  let t54 ← LaneInst.chi b22 b23 b24
-  let t55 ← LaneInst.chi b23 b24 b20
-  let t56 ← LaneInst.chi b24 b20 b21
-  ok
-    (Array.make 25#usize [
-      t32, t33, t34, t35, t36, t37, t38, t39, t40, t41, t42, t43, t44, t45,
-      t46, t47, t48, t49, t50, t51, t52, t53, t54, t55, t56
-      ])
+  let t28 ← Array.index_usize a 4#usize
+  let t29 ← Array.index_usize a 9#usize
+  let t30 ← Array.index_usize a 14#usize
+  let t31 ← LaneInst.xor3 t28 t29 t30
+  let t32 ← Array.index_usize a 19#usize
+  let t33 ← Array.index_usize a 24#usize
+  let t34 ← LaneInst.xor3 t31 t32 t33
+  ok (Array.make 5#usize [ t6, t13, t20, t27, t34 ])
 
 /-- [libxmss::keccak::RC]
     Source: 'crates/xmss/src/keccak.rs', lines 7:0-32:2
@@ -337,84 +415,74 @@ def keccak.RC : Array Std.U64 24#usize :=
     9223372036854808704#u64, 2147483649#u64, 9223372039002292232#u64
     ]
 
-/-- [libxmss::kernels::permute_first]: loop 0:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 151:4-154:5
-    Visibility: public -/
+/-- [libxmss::kernels::rounds]: loop 0:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 201:4-205:5 -/
 @[rust_loop]
-def kernels.permute_first_loop
-  {S : Type _} (LaneInst : kernels.Lane S) (a : Array S 25#usize)
+def kernels.rounds_loop
+  {S : Type _} (LaneInst : kernels.Lane S) (count : Std.Usize)
+  (a : Array S 25#usize) (b : Array S 25#usize) (c : Array S 5#usize)
   (i : Std.Usize) :
-  Result (Array S 25#usize)
+  Result ((Array S 25#usize) × (Array S 5#usize))
   := do
-  if i < 23#usize
+  if i < count
   then
     let i1 ← Array.index_usize keccak.RC i
-    let a1 ← kernels.round LaneInst a i1
+    let (c1, b1) ← kernels.round LaneInst a c i1 b
     let i2 ← i + 1#usize
-    kernels.permute_first_loop LaneInst a1 i2
-  else ok a
+    let i3 ← Array.index_usize keccak.RC i2
+    let (c2, a1) ← kernels.round LaneInst b1 c1 i3 a
+    let i4 ← i + 2#usize
+    kernels.rounds_loop LaneInst count a1 b1 c2 i4
+  else ok (a, c)
 partial_fixpoint
 
+/-- [libxmss::kernels::rounds]:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 196:0-207:1 -/
+def kernels.rounds
+  {S : Type _} (LaneInst : kernels.Lane S) (state : Array S 25#usize)
+  (count : Std.Usize) :
+  Result ((Array S 25#usize) × (Array S 5#usize))
+  := do
+  let c ← kernels.parities LaneInst state
+  kernels.rounds_loop LaneInst count state state c 0#usize
+
 /-- [libxmss::kernels::permute_first]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 148:0-170:1
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 218:0-237:1
     Visibility: public -/
 def kernels.permute_first
   {S : Type _} (LaneInst : kernels.Lane S) (state : Array S 25#usize) :
   Result (Array S 3#usize)
   := do
-  let a ← kernels.permute_first_loop LaneInst state 0#usize
-  let t ← Array.index_usize a 0#usize
-  let t1 ← Array.index_usize a 5#usize
-  let t2 ← Array.index_usize a 10#usize
-  let t3 ← LaneInst.xor3 t t1 t2
-  let t4 ← Array.index_usize a 15#usize
-  let t5 ← Array.index_usize a 20#usize
-  let c0 ← LaneInst.xor3 t3 t4 t5
-  let t6 ← Array.index_usize a 1#usize
-  let t7 ← Array.index_usize a 6#usize
-  let t8 ← Array.index_usize a 11#usize
-  let t9 ← LaneInst.xor3 t6 t7 t8
-  let t10 ← Array.index_usize a 16#usize
-  let t11 ← Array.index_usize a 21#usize
-  let c1 ← LaneInst.xor3 t9 t10 t11
-  let t12 ← Array.index_usize a 2#usize
-  let t13 ← Array.index_usize a 7#usize
-  let t14 ← Array.index_usize a 12#usize
-  let t15 ← LaneInst.xor3 t12 t13 t14
-  let t16 ← Array.index_usize a 17#usize
-  let t17 ← Array.index_usize a 22#usize
-  let c2 ← LaneInst.xor3 t15 t16 t17
-  let t18 ← Array.index_usize a 3#usize
-  let t19 ← Array.index_usize a 8#usize
-  let t20 ← Array.index_usize a 13#usize
-  let t21 ← LaneInst.xor3 t18 t19 t20
-  let t22 ← Array.index_usize a 18#usize
-  let t23 ← Array.index_usize a 23#usize
-  let c3 ← LaneInst.xor3 t21 t22 t23
-  let t24 ← Array.index_usize a 4#usize
-  let t25 ← Array.index_usize a 9#usize
-  let t26 ← Array.index_usize a 14#usize
-  let t27 ← LaneInst.xor3 t24 t25 t26
-  let t28 ← Array.index_usize a 19#usize
-  let t29 ← Array.index_usize a 24#usize
-  let c4 ← LaneInst.xor3 t27 t28 t29
-  let t30 ← LaneInst.xor_rotated c4 c1
-  let b0 ← LaneInst.xor t t30
-  let t31 ← LaneInst.xor_rotated c0 c2
-  let b1 ← LaneInst.xor_rotate 44#i32 20#i32 t7 t31
-  let t32 ← LaneInst.xor_rotated c1 c3
-  let b2 ← LaneInst.xor_rotate 43#i32 21#i32 t14 t32
-  let t33 ← LaneInst.xor_rotated c2 c4
-  let b3 ← LaneInst.xor_rotate 21#i32 43#i32 t22 t33
-  let t34 ← LaneInst.xor_rotated c3 c0
-  let b4 ← LaneInst.xor_rotate 14#i32 50#i32 t29 t34
-  let t35 ← LaneInst.chi b0 b1 b2
-  let i ← Array.index_usize keccak.RC 23#usize
-  let t36 ← LaneInst.splat i
-  let t37 ← LaneInst.xor t35 t36
-  let t38 ← LaneInst.chi b1 b2 b3
-  let t39 ← LaneInst.chi b2 b3 b4
-  ok (Array.make 3#usize [ t37, t38, t39 ])
+  let (b, c) ← kernels.rounds LaneInst state 22#usize
+  let i ← Array.index_usize keccak.RC 22#usize
+  let (c1, b1) ← kernels.round LaneInst b c i b
+  let t ← Array.index_usize c1 4#usize
+  let t1 ← Array.index_usize c1 1#usize
+  let d0 ← LaneInst.xor_rotated t t1
+  let t2 ← Array.index_usize c1 0#usize
+  let t3 ← Array.index_usize c1 2#usize
+  let d1 ← LaneInst.xor_rotated t2 t3
+  let t4 ← Array.index_usize c1 3#usize
+  let d2 ← LaneInst.xor_rotated t1 t4
+  let d3 ← LaneInst.xor_rotated t3 t
+  let d4 ← LaneInst.xor_rotated t4 t2
+  let t5 ← Array.index_usize b1 0#usize
+  let b0 ← LaneInst.xor t5 d0
+  let t6 ← Array.index_usize b1 6#usize
+  let b11 ← LaneInst.xor_rotate 44#i32 20#i32 t6 d1
+  let t7 ← Array.index_usize b1 12#usize
+  let b2 ← LaneInst.xor_rotate 43#i32 21#i32 t7 d2
+  let t8 ← Array.index_usize b1 18#usize
+  let b3 ← LaneInst.xor_rotate 21#i32 43#i32 t8 d3
+  let t9 ← Array.index_usize b1 24#usize
+  let b4 ← LaneInst.xor_rotate 14#i32 50#i32 t9 d4
+  let t10 ← LaneInst.chi b0 b11 b2
+  let i1 ← Array.index_usize keccak.RC 23#usize
+  let t11 ← LaneInst.splat i1
+  let t12 ← LaneInst.xor t10 t11
+  let t13 ← LaneInst.chi b11 b2 b3
+  let t14 ← LaneInst.chi b2 b3 b4
+  ok (Array.make 3#usize [ t12, t13, t14 ])
 
 /-- [libxmss::lanes::hash]:
     Source: 'crates/xmss/src/lanes.rs', lines 68:0-71:1 -/
@@ -660,33 +728,15 @@ def lanes.absorb
   := do
   lanes.absorb_loop kernelsLaneInst message block a 0#usize
 
-/-- [libxmss::kernels::permute]: loop 0:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 139:4-142:5
-    Visibility: public -/
-@[rust_loop]
-def kernels.permute_loop
-  {S : Type _} (LaneInst : kernels.Lane S) (a : Array S 25#usize)
-  (i : Std.Usize) :
-  Result (Array S 25#usize)
-  := do
-  if i < 24#usize
-  then
-    let i1 ← Array.index_usize keccak.RC i
-    let a1 ← kernels.round LaneInst a i1
-    let i2 ← i + 1#usize
-    kernels.permute_loop LaneInst a1 i2
-  else ok a
-partial_fixpoint
-
 /-- [libxmss::kernels::permute]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 136:0-144:1
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 211:0-214:1
     Visibility: public -/
-@[reducible]
 def kernels.permute
   {S : Type _} (LaneInst : kernels.Lane S) (state : Array S 25#usize) :
   Result (Array S 25#usize)
   := do
-  kernels.permute_loop LaneInst state 0#usize
+  let (a, _) ← kernels.rounds LaneInst state 24#usize
+  ok a
 
 /-- [libxmss::lanes::hash_leaf]: loop 0:
     Source: 'crates/xmss/src/lanes.rs', lines 285:4-288:5 -/
@@ -1203,7 +1253,7 @@ def lanes.subtree
   lanes.subtree_loop kernelsLaneInst first height tree1 p1 1#u32
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::chi]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 221:4-223:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 288:4-290:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.chi
   (a : Std.U64) (b : Std.U64) (c : Std.U64) : Result Std.U64 := do
@@ -1212,7 +1262,7 @@ def U64.Insts.LibxmssKernelsLane.chi
   ok (a ^^^ i1)
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::xor_rotate]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 216:4-218:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 283:4-285:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.xor_rotate
   (L : Std.I32) (R : Std.I32) (a : Std.U64) (b : Std.U64) :
@@ -1223,7 +1273,7 @@ def U64.Insts.LibxmssKernelsLane.xor_rotate
   ok (core.num.U64.rotate_left i i1)
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::xor_rotated]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 211:4-213:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 278:4-280:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.xor_rotated
   (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
@@ -1231,7 +1281,7 @@ def U64.Insts.LibxmssKernelsLane.xor_rotated
   ok (a ^^^ i)
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::xor3]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 206:4-208:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 273:4-275:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.xor3
   (a : Std.U64) (b : Std.U64) (c : Std.U64) : Result Std.U64 := do
@@ -1239,54 +1289,54 @@ def U64.Insts.LibxmssKernelsLane.xor3
   ok (i ^^^ c)
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::xor]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 201:4-203:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 268:4-270:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.xor
   (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
   ok (a ^^^ b)
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::shr]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 196:4-198:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 263:4-265:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.shr
   (a : Std.U64) (n : Std.U32) : Result Std.U64 := do
   a >>> n
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::shl]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 191:4-193:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 258:4-260:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.shl
   (a : Std.U64) (n : Std.U32) : Result Std.U64 := do
   a <<< n
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::get]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 186:4-188:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 253:4-255:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.get
   (self : Std.U64) (_k : Std.Usize) : Result Std.U64 := do
   ok self
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::load]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 181:4-183:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 248:4-250:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.load
   (x : Slice Std.U64) («at» : Std.Usize) : Result Std.U64 := do
   Slice.index_usize x «at»
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::splat]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 176:4-178:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 243:4-245:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.splat (x : Std.U64) : Result Std.U64 := do
   ok x
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::WIDTH]
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 173:4-173:27
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 240:4-240:27
     Visibility: public -/
 @[global_simps, irreducible]
 def U64.Insts.LibxmssKernelsLane.WIDTH : Std.Usize := 1#usize
 
 /-- Trait implementation: [libxmss::kernels::{impl libxmss::kernels::Lane for u64}]
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 172:0-224:1 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 239:0-291:1 -/
 @[reducible]
 def U64.Insts.LibxmssKernelsLane : kernels.Lane Std.U64 := {
   WIDTH := ok U64.Insts.LibxmssKernelsLane.WIDTH
@@ -1613,7 +1663,7 @@ def core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane : kernels.Lane
 }
 
 /-- [libxmss::kernels::avx2::subtree]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 13:8-15:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 81:0-81:35 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 13:8-15:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 82:0-82:45 -/
 def kernels.avx2.subtree
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (first : Std.U32)
   (height : Std.U32) (tree : Array (Array Std.U64 3#usize) 2048#usize) :
@@ -1623,7 +1673,7 @@ def kernels.avx2.subtree
     first height tree
 
 /-- [libxmss::dispatch::{libxmss::dispatch::Engine}::subtree]:
-    Source: 'crates/xmss/src/dispatch.rs', lines 84:4-94:5
+    Source: 'crates/xmss/src/dispatch.rs', lines 91:4-101:5
     Visibility: public -/
 def dispatch.Engine.subtree
   (self : dispatch.Engine) (p : Array Std.U8 20#usize)
@@ -1876,7 +1926,7 @@ def kernels.avx512.search
     «from» «to»
 
 /-- [libxmss::kernels::avx2::search]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 18:8-20:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 81:0-81:35 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 18:8-20:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 82:0-82:45 -/
 def kernels.avx2.search
   (block : Array Std.U64 17#usize) (r : lanes.Counter) («from» : Std.U64)
   («to» : Std.U64) :
@@ -1886,7 +1936,7 @@ def kernels.avx2.search
     «from» «to»
 
 /-- [libxmss::dispatch::{libxmss::dispatch::Engine}::search]:
-    Source: 'crates/xmss/src/dispatch.rs', lines 97:4-107:5
+    Source: 'crates/xmss/src/dispatch.rs', lines 104:4-114:5
     Visibility: public -/
 def dispatch.Engine.search
   (self : dispatch.Engine) (block : Array Std.U64 17#usize) (r : lanes.Counter)
@@ -2229,7 +2279,7 @@ def kernels.avx512.open
   lanes.open core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane p seed e x
 
 /-- [libxmss::kernels::avx2::open]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 23:8-25:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 81:0-81:35 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 23:8-25:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 82:0-82:45 -/
 def kernels.avx2.open
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (e : Std.U32)
   (x : Array Std.U8 80#usize) :
@@ -2238,7 +2288,7 @@ def kernels.avx2.open
   lanes.open core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane p seed e x
 
 /-- [libxmss::dispatch::{libxmss::dispatch::Engine}::open]:
-    Source: 'crates/xmss/src/dispatch.rs', lines 110:4-120:5
+    Source: 'crates/xmss/src/dispatch.rs', lines 117:4-127:5
     Visibility: public -/
 def dispatch.Engine.open
   (self : dispatch.Engine) (p : Array Std.U8 20#usize)
@@ -2760,14 +2810,14 @@ def kernels.avx512.verify
     core.core_arch.x86.__m512i.Insts.LibxmssKernelsLane claims
 
 /-- [libxmss::kernels::avx2::verify]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 28:8-30:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 81:0-81:35 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 28:8-30:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/avx2.rs', lines 82:0-82:45 -/
 def kernels.avx2.verify
   (claims : Slice lanes.Claim) : Result (Array Bool 8#usize) := do
   lanes.verify core.core_arch.x86.__m256i.Insts.LibxmssKernelsLane
     U64.Insts.LibxmssKernelsLane claims
 
 /-- [libxmss::dispatch::{libxmss::dispatch::Engine}::verify]:
-    Source: 'crates/xmss/src/dispatch.rs', lines 123:4-136:5
+    Source: 'crates/xmss/src/dispatch.rs', lines 130:4-143:5
     Visibility: public -/
 def dispatch.Engine.verify
   (self : dispatch.Engine) (claims : Slice lanes.Claim) :

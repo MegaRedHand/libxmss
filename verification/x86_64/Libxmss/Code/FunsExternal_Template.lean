@@ -245,7 +245,7 @@ axiom core.core_arch.x86_64.avx._mm256_extract_epi64
   (INDEX : Std.I32) : core.core_arch.x86.__m256i → Result Std.I64
 
 /-- [libxmss::dispatch::{libxmss::dispatch::Engine}::detect]:
-    Source: 'crates/xmss/src/dispatch.rs', lines 51:4-65:5
+    Source: 'crates/xmss/src/dispatch.rs', lines 58:4-72:5
     Visibility: public -/
 axiom dispatch.Engine.detect : Result dispatch.Engine
 

@@ -17,7 +17,7 @@ fn wipe(secret: &mut [u8; 32]) {
     compiler_fence(Ordering::SeqCst);
 }
 
-/// More than the stack that an operation leaves secrets on: 82 KB at most, for a signature with AVX-512.
+/// More than the stack that an operation leaves secrets on: under 90 KB, for a signature with AVX-512.
 /// `tests/stack.rs` finds what lies deeper.
 const DEPTH: usize = 128 << 10;
 

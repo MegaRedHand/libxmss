@@ -25,6 +25,13 @@ enum Kind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Engine(Kind);
 
+#[cfg(target_arch = "x86_64")]
+fn avx2() -> bool {
+    std::arch::is_x86_feature_detected!("avx2")
+        && std::arch::is_x86_feature_detected!("bmi1")
+        && std::arch::is_x86_feature_detected!("bmi2")
+}
+
 impl Engine {
     /// The kernel that every CPU has.
     pub const SCALAR: Engine = Engine(Kind::Scalar);
@@ -37,7 +44,7 @@ impl Engine {
             out.push(Engine(Kind::Neon));
         }
         #[cfg(target_arch = "x86_64")]
-        if std::arch::is_x86_feature_detected!("avx2") {
+        if avx2() {
             out.push(Engine(Kind::Avx2));
         }
         #[cfg(target_arch = "x86_64")]
@@ -58,7 +65,7 @@ impl Engine {
             return Engine(Kind::Avx512);
         }
         #[cfg(target_arch = "x86_64")]
-        if std::arch::is_x86_feature_detected!("avx2") {
+        if avx2() {
             return Engine(Kind::Avx2);
         }
         Engine::SCALAR

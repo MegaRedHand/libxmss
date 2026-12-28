@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- X-071: the Keccak round of the engine works on one row at a time and goes back and forth between two states,
+  which needs fewer registers. The AVX2 kernel also asks for BMI1 and BMI2; without them, a CPU gets the scalar
+  one. Before and after, one thread:
+
+  | | Ryzen 5 3600, AVX2 | Ryzen 7 9700X, AVX-512 | M3 Pro |
+  |---|---|---|---|
+  | Key generation, a leaf | 34.4 to 29.8 us | 4.73 to 4.77 us | 16.6 to 17.0 us |
+  | Verification | 28.2 to 25.3 us | 9.47 to 9.27 us | 12.6 to 11.9 us |
+  | Verification, in batches of 64 | 17.5 to 15.2 us | 2.61 to 2.54 us | 8.9 to 8.5 us |
+
+  One signature with AVX2 now takes less than in leanVM (26.4 us). In a build without `-Ctarget-cpu` it took
+  31.4 us, and takes 25.6. Key generation on Arm lost 2%: X-072.
+- X-064: Miri again finds nothing in the scalar, AVX2 and AVX-512 engines (`cargo miri run --example engines`
+  with `-Ctarget-feature=+avx2,+bmi1,+bmi2`, or those and `+avx512f,+avx512vl,+avx512dq`: without BMI it would
+  skip AVX2).
 - X-012: `tools/bench` replaces `bench` in `tools/cross-check`. It builds each library as a program of its own,
   and adds eth-xmss-vrf. **The times of leanVM further down are too high:** in one program with libxmss, built
   with fat LTO, it was slower than on its own. On its own on the 9700X it takes 8.5 us for a leaf, 11.4 ms to

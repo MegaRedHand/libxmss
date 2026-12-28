@@ -145,7 +145,7 @@ axiom core.core_arch.arm_shared.neon.uint64x2_t.Insts.CoreCloneClone.clone
     core.core_arch.arm_shared.neon.uint64x2_t
 
 /-- [libxmss::dispatch::{libxmss::dispatch::Engine}::detect]:
-    Source: 'crates/xmss/src/dispatch.rs', lines 51:4-65:5
+    Source: 'crates/xmss/src/dispatch.rs', lines 58:4-72:5
     Visibility: public -/
 axiom dispatch.Engine.detect : Result dispatch.Engine
 

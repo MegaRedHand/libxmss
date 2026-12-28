@@ -123,117 +123,267 @@ theorem state_make (a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12
 end Lawful
 
 /-- An element of an array written out, for a literal index. -/
-theorem index_make (l : List S) (h : l.length = (25#usize).val) (i : Std.Usize) (n : ℕ)
-    (hn : i.val = n) (h25 : n < 25) :
-    (Array.make 25#usize l h).index_usize i = ok (l.getD n default) := by
-  have : n < l.length := by rw [h]; exact h25
+theorem index_make {m : Std.Usize} (l : List S) (h : l.length = m.val) (i : Std.Usize) (n : ℕ)
+    (hn : i.val = n) (hm : n < m.val) :
+    (Array.make m l h).index_usize i = ok (l.getD n default) := by
+  have : n < l.length := by rw [h]; exact hm
   simp [Array.index_usize, hn, this]
 
 omit [Inhabited S] in
-theorem exists_make (a : Array S 25#usize) :
-    ∃ l : List S, ∃ hl : l.length = 25, a = Array.make 25#usize l hl :=
+/-- The same for a write. -/
+theorem update_make {m : Std.Usize} (l : List S) (h : l.length = m.val) (i : Std.Usize) (n : ℕ)
+    (hn : i.val = n) (hm : n < m.val) (x : S) :
+    (Array.make m l h).update i x = ok (Array.make m (l.set n x) (by simpa using h)) := by
+  have : n < l.length := by rw [h]; exact hm
+  simp only [Array.update, Array.getElem?_Usize_eq, Array.make_val, hn, List.getElem?_eq_getElem this]
+  congr 1
+
+omit [Inhabited S] in
+theorem exists_make {m : Std.Usize} (a : Array S m) :
+    ∃ l : List S, ∃ hl : l.length = m.val, a = Array.make m l hl :=
   ⟨a.val, by simp, by ext1; simp⟩
 
 open Lawful
 
+/-- Lane `k` of `c` holds the parities of the columns of lane `k` of `a`. -/
+def Lawful.Parities (a : Array S 25#usize) (c : Array S 5#usize) (k : ℕ) : Prop :=
+  ∀ x < 5, K.lane c.val[x]! k = K.lane a.val[x]! k ^^^ (K.lane a.val[x + 5]! k ^^^
+    (K.lane a.val[x + 10]! k ^^^ (K.lane a.val[x + 15]! k ^^^ K.lane a.val[x + 20]! k)))
+
 set_option maxRecDepth 4096 in
-/-- One round is the specification's round, in every lane. -/
-theorem kernels_round.spec (a : Array S 25#usize) (rc : Std.U64) :
-    kernels.round L a rc
-      ⦃ r => ∀ k < K.width, K.state r k = Keccak.round (K.state a k) (word rc) ⦄ := by
+theorem parities.spec (a : Array S 25#usize) :
+    kernels.parities L a ⦃ c => ∀ k < K.width, K.Parities a c k ⦄ := by
   obtain ⟨l, hl, rfl⟩ := exists_make a
   match l, hl with
   | [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19,
       a20, a21, a22, a23, a24], hl =>
-    simp only [kernels.round, bind_ok, WP.spec_ok, K.splat_ok, K.xor_ok, K.xor3_ok,
-      K.xor_rotated_ok, K.chi_ok, List.getD_cons_zero, List.getD_cons_succ,
-      index_make _ _ 0#usize 0 rfl (by decide), index_make _ _ 1#usize 1 rfl (by decide),
-      index_make _ _ 2#usize 2 rfl (by decide), index_make _ _ 3#usize 3 rfl (by decide),
-      index_make _ _ 4#usize 4 rfl (by decide), index_make _ _ 5#usize 5 rfl (by decide),
-      index_make _ _ 6#usize 6 rfl (by decide), index_make _ _ 7#usize 7 rfl (by decide),
-      index_make _ _ 8#usize 8 rfl (by decide), index_make _ _ 9#usize 9 rfl (by decide),
-      index_make _ _ 10#usize 10 rfl (by decide), index_make _ _ 11#usize 11 rfl (by decide),
-      index_make _ _ 12#usize 12 rfl (by decide), index_make _ _ 13#usize 13 rfl (by decide),
-      index_make _ _ 14#usize 14 rfl (by decide), index_make _ _ 15#usize 15 rfl (by decide),
-      index_make _ _ 16#usize 16 rfl (by decide), index_make _ _ 17#usize 17 rfl (by decide),
-      index_make _ _ 18#usize 18 rfl (by decide), index_make _ _ 19#usize 19 rfl (by decide),
-      index_make _ _ 20#usize 20 rfl (by decide), index_make _ _ 21#usize 21 rfl (by decide),
-      index_make _ _ 22#usize 22 rfl (by decide), index_make _ _ 23#usize 23 rfl (by decide),
-      index_make _ _ 24#usize 24 rfl (by decide),
-      K.xor_rotate_ok rotation1, K.xor_rotate_ok rotation2, K.xor_rotate_ok rotation3,
-      K.xor_rotate_ok rotation6, K.xor_rotate_ok rotation8, K.xor_rotate_ok rotation10,
-      K.xor_rotate_ok rotation14, K.xor_rotate_ok rotation15, K.xor_rotate_ok rotation18,
-      K.xor_rotate_ok rotation20, K.xor_rotate_ok rotation21, K.xor_rotate_ok rotation25,
-      K.xor_rotate_ok rotation27, K.xor_rotate_ok rotation28, K.xor_rotate_ok rotation36,
-      K.xor_rotate_ok rotation39, K.xor_rotate_ok rotation41, K.xor_rotate_ok rotation43,
-      K.xor_rotate_ok rotation44, K.xor_rotate_ok rotation45, K.xor_rotate_ok rotation55,
-      K.xor_rotate_ok rotation56, K.xor_rotate_ok rotation61, K.xor_rotate_ok rotation62]
-    intro k hk
-    simp only [K.state_make, round_eq, linear_lanes, chi_lanes, K.lane_splat hk, K.lane_xor hk,
-      K.lane_xor3 hk, K.lane_xor_rotated hk, K.lane_chi hk, rot_zero, UInt64.xor_assoc,
-      K.lane_xor_rotate rotation1 hk, K.lane_xor_rotate rotation2 hk,
-      K.lane_xor_rotate rotation3 hk, K.lane_xor_rotate rotation6 hk,
-      K.lane_xor_rotate rotation8 hk, K.lane_xor_rotate rotation10 hk,
-      K.lane_xor_rotate rotation14 hk, K.lane_xor_rotate rotation15 hk,
-      K.lane_xor_rotate rotation18 hk, K.lane_xor_rotate rotation20 hk,
-      K.lane_xor_rotate rotation21 hk, K.lane_xor_rotate rotation25 hk,
-      K.lane_xor_rotate rotation27 hk, K.lane_xor_rotate rotation28 hk,
-      K.lane_xor_rotate rotation36 hk, K.lane_xor_rotate rotation39 hk,
-      K.lane_xor_rotate rotation41 hk, K.lane_xor_rotate rotation43 hk,
-      K.lane_xor_rotate rotation44 hk, K.lane_xor_rotate rotation45 hk,
-      K.lane_xor_rotate rotation55 hk, K.lane_xor_rotate rotation56 hk,
-      K.lane_xor_rotate rotation61 hk, K.lane_xor_rotate rotation62 hk]
+    simp only [kernels.parities, bind_ok, WP.spec_ok, K.xor3_ok, List.getD_cons_zero,
+      List.getD_cons_succ,
+      index_make (m := 25#usize) _ _ 0#usize 0 rfl (by decide),
+      index_make (m := 25#usize) _ _ 1#usize 1 rfl (by decide),
+      index_make (m := 25#usize) _ _ 2#usize 2 rfl (by decide),
+      index_make (m := 25#usize) _ _ 3#usize 3 rfl (by decide),
+      index_make (m := 25#usize) _ _ 4#usize 4 rfl (by decide),
+      index_make (m := 25#usize) _ _ 5#usize 5 rfl (by decide),
+      index_make (m := 25#usize) _ _ 6#usize 6 rfl (by decide),
+      index_make (m := 25#usize) _ _ 7#usize 7 rfl (by decide),
+      index_make (m := 25#usize) _ _ 8#usize 8 rfl (by decide),
+      index_make (m := 25#usize) _ _ 9#usize 9 rfl (by decide),
+      index_make (m := 25#usize) _ _ 10#usize 10 rfl (by decide),
+      index_make (m := 25#usize) _ _ 11#usize 11 rfl (by decide),
+      index_make (m := 25#usize) _ _ 12#usize 12 rfl (by decide),
+      index_make (m := 25#usize) _ _ 13#usize 13 rfl (by decide),
+      index_make (m := 25#usize) _ _ 14#usize 14 rfl (by decide),
+      index_make (m := 25#usize) _ _ 15#usize 15 rfl (by decide),
+      index_make (m := 25#usize) _ _ 16#usize 16 rfl (by decide),
+      index_make (m := 25#usize) _ _ 17#usize 17 rfl (by decide),
+      index_make (m := 25#usize) _ _ 18#usize 18 rfl (by decide),
+      index_make (m := 25#usize) _ _ 19#usize 19 rfl (by decide),
+      index_make (m := 25#usize) _ _ 20#usize 20 rfl (by decide),
+      index_make (m := 25#usize) _ _ 21#usize 21 rfl (by decide),
+      index_make (m := 25#usize) _ _ 22#usize 22 rfl (by decide),
+      index_make (m := 25#usize) _ _ 23#usize 23 rfl (by decide),
+      index_make (m := 25#usize) _ _ 24#usize 24 rfl (by decide)]
+    intro k hk x hx
+    simp only [Array.make_val]
+    interval_cases x <;> simp [K.lane_xor3 hk, UInt64.xor_assoc]
 
-/-- The loop of `permute` from round `i` on applies the specification's rounds from `i` on. -/
-theorem permute_loop.spec (n : ℕ) (a : Array S 25#usize) (i : Std.Usize) (h : i.val + n = 24) :
-    kernels.permute_loop L a i ⦃ r => ∀ k < K.width,
-      K.state r k = (Keccak.keccakRC.drop i.val).foldl Keccak.round (K.state a k) ⦄ := by
-  induction n generalizing a i with
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+/-- One round is the specification's round, in every lane. The parities stay right, and what `out` held
+before does not matter. -/
+theorem kernels_round.spec (a out : Array S 25#usize) (c : Array S 5#usize) (rc : Std.U64)
+    (hc : ∀ k < K.width, K.Parities a c k) :
+    kernels.round L a c rc out ⦃ r => ∀ k < K.width,
+      K.state r.2 k = Keccak.round (K.state a k) (word rc) ∧ K.Parities r.2 r.1 k ⦄ := by
+  obtain ⟨l, hl, rfl⟩ := exists_make a
+  obtain ⟨m, hm, rfl⟩ := exists_make out
+  obtain ⟨n, hn, rfl⟩ := exists_make c
+  match l, hl, m, hm, n, hn with
+  | [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19,
+      a20, a21, a22, a23, a24], hl,
+    [o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11, o12, o13, o14, o15, o16, o17, o18, o19,
+      o20, o21, o22, o23, o24], hm,
+    [c0, c1, c2, c3, c4], hn =>
+    simp only [kernels.round, bind_ok, WP.spec_ok, K.splat_ok, K.xor_ok,
+      K.xor_rotated_ok, K.chi_ok, List.getD_cons_zero, List.getD_cons_succ,
+      List.set_cons_zero, List.set_cons_succ,
+      index_make (m := 25#usize) _ _ 0#usize 0 rfl (by decide),
+      index_make (m := 25#usize) _ _ 1#usize 1 rfl (by decide),
+      index_make (m := 25#usize) _ _ 2#usize 2 rfl (by decide),
+      index_make (m := 25#usize) _ _ 3#usize 3 rfl (by decide),
+      index_make (m := 25#usize) _ _ 4#usize 4 rfl (by decide),
+      index_make (m := 25#usize) _ _ 5#usize 5 rfl (by decide),
+      index_make (m := 25#usize) _ _ 6#usize 6 rfl (by decide),
+      index_make (m := 25#usize) _ _ 7#usize 7 rfl (by decide),
+      index_make (m := 25#usize) _ _ 8#usize 8 rfl (by decide),
+      index_make (m := 25#usize) _ _ 9#usize 9 rfl (by decide),
+      index_make (m := 25#usize) _ _ 10#usize 10 rfl (by decide),
+      index_make (m := 25#usize) _ _ 11#usize 11 rfl (by decide),
+      index_make (m := 25#usize) _ _ 12#usize 12 rfl (by decide),
+      index_make (m := 25#usize) _ _ 13#usize 13 rfl (by decide),
+      index_make (m := 25#usize) _ _ 14#usize 14 rfl (by decide),
+      index_make (m := 25#usize) _ _ 15#usize 15 rfl (by decide),
+      index_make (m := 25#usize) _ _ 16#usize 16 rfl (by decide),
+      index_make (m := 25#usize) _ _ 17#usize 17 rfl (by decide),
+      index_make (m := 25#usize) _ _ 18#usize 18 rfl (by decide),
+      index_make (m := 25#usize) _ _ 19#usize 19 rfl (by decide),
+      index_make (m := 25#usize) _ _ 20#usize 20 rfl (by decide),
+      index_make (m := 25#usize) _ _ 21#usize 21 rfl (by decide),
+      index_make (m := 25#usize) _ _ 22#usize 22 rfl (by decide),
+      index_make (m := 25#usize) _ _ 23#usize 23 rfl (by decide),
+      index_make (m := 25#usize) _ _ 24#usize 24 rfl (by decide),
+      index_make (m := 5#usize) _ _ 0#usize 0 rfl (by decide),
+      index_make (m := 5#usize) _ _ 1#usize 1 rfl (by decide),
+      index_make (m := 5#usize) _ _ 2#usize 2 rfl (by decide),
+      index_make (m := 5#usize) _ _ 3#usize 3 rfl (by decide),
+      index_make (m := 5#usize) _ _ 4#usize 4 rfl (by decide),
+      update_make (m := 25#usize) _ _ 0#usize 0 rfl (by decide),
+      update_make (m := 25#usize) _ _ 1#usize 1 rfl (by decide),
+      update_make (m := 25#usize) _ _ 2#usize 2 rfl (by decide),
+      update_make (m := 25#usize) _ _ 3#usize 3 rfl (by decide),
+      update_make (m := 25#usize) _ _ 4#usize 4 rfl (by decide),
+      update_make (m := 25#usize) _ _ 5#usize 5 rfl (by decide),
+      update_make (m := 25#usize) _ _ 6#usize 6 rfl (by decide),
+      update_make (m := 25#usize) _ _ 7#usize 7 rfl (by decide),
+      update_make (m := 25#usize) _ _ 8#usize 8 rfl (by decide),
+      update_make (m := 25#usize) _ _ 9#usize 9 rfl (by decide),
+      update_make (m := 25#usize) _ _ 10#usize 10 rfl (by decide),
+      update_make (m := 25#usize) _ _ 11#usize 11 rfl (by decide),
+      update_make (m := 25#usize) _ _ 12#usize 12 rfl (by decide),
+      update_make (m := 25#usize) _ _ 13#usize 13 rfl (by decide),
+      update_make (m := 25#usize) _ _ 14#usize 14 rfl (by decide),
+      update_make (m := 25#usize) _ _ 15#usize 15 rfl (by decide),
+      update_make (m := 25#usize) _ _ 16#usize 16 rfl (by decide),
+      update_make (m := 25#usize) _ _ 17#usize 17 rfl (by decide),
+      update_make (m := 25#usize) _ _ 18#usize 18 rfl (by decide),
+      update_make (m := 25#usize) _ _ 19#usize 19 rfl (by decide),
+      update_make (m := 25#usize) _ _ 20#usize 20 rfl (by decide),
+      update_make (m := 25#usize) _ _ 21#usize 21 rfl (by decide),
+      update_make (m := 25#usize) _ _ 22#usize 22 rfl (by decide),
+      update_make (m := 25#usize) _ _ 23#usize 23 rfl (by decide),
+      update_make (m := 25#usize) _ _ 24#usize 24 rfl (by decide),
+      K.xor_rotate_ok rotation1,
+      K.xor_rotate_ok rotation2,
+      K.xor_rotate_ok rotation3,
+      K.xor_rotate_ok rotation6,
+      K.xor_rotate_ok rotation8,
+      K.xor_rotate_ok rotation10,
+      K.xor_rotate_ok rotation14,
+      K.xor_rotate_ok rotation15,
+      K.xor_rotate_ok rotation18,
+      K.xor_rotate_ok rotation20,
+      K.xor_rotate_ok rotation21,
+      K.xor_rotate_ok rotation25,
+      K.xor_rotate_ok rotation27,
+      K.xor_rotate_ok rotation28,
+      K.xor_rotate_ok rotation36,
+      K.xor_rotate_ok rotation39,
+      K.xor_rotate_ok rotation41,
+      K.xor_rotate_ok rotation43,
+      K.xor_rotate_ok rotation44,
+      K.xor_rotate_ok rotation45,
+      K.xor_rotate_ok rotation55,
+      K.xor_rotate_ok rotation56,
+      K.xor_rotate_ok rotation61,
+      K.xor_rotate_ok rotation62]
+    intro k hk
+    have h0 := hc k hk 0 (by decide)
+    have h1 := hc k hk 1 (by decide)
+    have h2 := hc k hk 2 (by decide)
+    have h3 := hc k hk 3 (by decide)
+    have h4 := hc k hk 4 (by decide)
+    simp at h0 h1 h2 h3 h4
+    constructor
+    · simp only [K.state_make, round_eq, linear_lanes, chi_lanes, K.lane_splat hk, K.lane_xor hk,
+        K.lane_xor_rotated hk, K.lane_chi hk, rot_zero, UInt64.xor_assoc, h0, h1, h2, h3, h4,
+      K.lane_xor_rotate rotation1 hk,
+      K.lane_xor_rotate rotation2 hk,
+      K.lane_xor_rotate rotation3 hk,
+      K.lane_xor_rotate rotation6 hk,
+      K.lane_xor_rotate rotation8 hk,
+      K.lane_xor_rotate rotation10 hk,
+      K.lane_xor_rotate rotation14 hk,
+      K.lane_xor_rotate rotation15 hk,
+      K.lane_xor_rotate rotation18 hk,
+      K.lane_xor_rotate rotation20 hk,
+      K.lane_xor_rotate rotation21 hk,
+      K.lane_xor_rotate rotation25 hk,
+      K.lane_xor_rotate rotation27 hk,
+      K.lane_xor_rotate rotation28 hk,
+      K.lane_xor_rotate rotation36 hk,
+      K.lane_xor_rotate rotation39 hk,
+      K.lane_xor_rotate rotation41 hk,
+      K.lane_xor_rotate rotation43 hk,
+      K.lane_xor_rotate rotation44 hk,
+      K.lane_xor_rotate rotation45 hk,
+      K.lane_xor_rotate rotation55 hk,
+      K.lane_xor_rotate rotation56 hk,
+      K.lane_xor_rotate rotation61 hk,
+      K.lane_xor_rotate rotation62 hk]
+    · intro x hx
+      simp only [Array.make_val]
+      interval_cases x <;> simp [K.lane_xor hk, UInt64.xor_assoc]
+
+/-- The rounds from `i` on, an even number `2 n` of them. -/
+theorem rounds_loop.spec (n : ℕ) (count : Std.Usize) (hcount : count.val ≤ 24)
+    (a b : Array S 25#usize) (c : Array S 5#usize) (i : Std.Usize) (h : i.val + 2 * n = count.val)
+    (hc : ∀ k < K.width, K.Parities a c k) :
+    kernels.rounds_loop L count a b c i ⦃ r => ∀ k < K.width,
+      K.state r.1 k = ((Keccak.keccakRC.take count.val).drop i.val).foldl Keccak.round (K.state a k) ∧
+        K.Parities r.1 r.2 k ⦄ := by
+  induction n generalizing a b c i with
   | zero =>
-    have hi : ¬ i < 24#usize := by scalar_tac
-    rw [kernels.permute_loop, ite_eq_right hi, WP.spec_ok,
-      List.drop_eq_nil_of_le (by simp [Keccak.keccakRC]; omega)]
-    exact fun _ _ ↦ rfl
+    have hi : ¬ i < count := by scalar_tac
+    rw [kernels.rounds_loop, ite_eq_right hi, WP.spec_ok,
+      List.drop_eq_nil_of_le (by simp; omega)]
+    exact fun k hk ↦ ⟨rfl, hc k hk⟩
   | succ n ih =>
-    have hi : i < 24#usize := by scalar_tac
-    have hk : i.val < 24 := by omega
-    rw [kernels.permute_loop, ite_eq_left hi]
-    refine WP.spec_bind (Array.index_usize_spec keccak.RC i (by simpa using hk)) fun rc hrc ↦ ?_
-    refine WP.spec_bind (kernels_round.spec K a rc) fun b hb ↦ ?_
+    have hi : i < count := by scalar_tac
+    have h1 : i.val + 1 < 24 := by omega
+    have hlen : (Keccak.keccakRC.take count.val).length = count.val := by
+      simp [Keccak.keccakRC]; omega
+    rw [kernels.rounds_loop, ite_eq_left hi]
+    refine WP.spec_bind (Array.index_usize_spec keccak.RC i (by simp; omega)) fun rc hrc ↦ ?_
+    refine WP.spec_bind (kernels_round.spec K a b c rc hc) fun ⟨c1, b1⟩ hb ↦ ?_
     refine WP.spec_bind (UScalar.add_spec (by scalar_tac)) fun j hj ↦ ?_
     have hj : j.val = i.val + 1 := by simpa using hj
-    refine WP.spec_mono (ih b j (by omega)) fun r hr k hkw ↦ ?_
-    rw [hr k hkw, hb k hkw, hrc, RC_spec i.val hk, hj,
-      List.drop_eq_getElem_cons (i := i.val) (by simp [Keccak.keccakRC]; omega), List.foldl_cons]
+    refine WP.spec_bind (Array.index_usize_spec keccak.RC j (by simp; omega)) fun rd hrd ↦ ?_
+    refine WP.spec_bind (kernels_round.spec K b1 a c1 rd fun k hk ↦ (hb k hk).2)
+      fun ⟨c2, a1⟩ ha ↦ ?_
+    refine WP.spec_bind (UScalar.add_spec (by scalar_tac)) fun j' hj' ↦ ?_
+    have hj' : j'.val = i.val + 2 := by simpa using hj'
+    refine WP.spec_mono (ih a1 b1 c2 j' (by omega) fun k hk ↦ (ha k hk).2) fun r hr k hkw ↦ ?_
+    refine ⟨?_, (hr k hkw).2⟩
+    have ea := (ha k hkw).1
+    have eb := (hb k hkw).1
+    simp only at ea eb
+    have hrd' : word rd = word (keccak.RC.val[i.val + 1]'(by simp; omega)) := by
+      rw [hrd]; simp only [hj]
+    rw [(hr k hkw).1, ea, eb, hrc, hrd', RC_spec i.val (by omega), RC_spec (i.val + 1) h1, hj',
+      List.drop_eq_getElem_cons (i := i.val) (by omega),
+      List.drop_eq_getElem_cons (i := i.val + 1) (by omega), List.foldl_cons, List.foldl_cons,
+      List.getElem_take, List.getElem_take]
+
+theorem rounds.spec (a : Array S 25#usize) (count : Std.Usize) (n : ℕ) (h : 2 * n = count.val)
+    (hcount : count.val ≤ 24) :
+    kernels.rounds L a count ⦃ r => ∀ k < K.width,
+      K.state r.1 k = (Keccak.keccakRC.take count.val).foldl Keccak.round (K.state a k) ∧
+        K.Parities r.1 r.2 k ⦄ := by
+  refine WP.spec_bind (parities.spec K a) fun c hc ↦ ?_
+  simpa using rounds_loop.spec K n count hcount a a c 0#usize (by simpa using h) hc
 
 /-- The permutation is the specification's Keccak-f[1600], in every lane. -/
 theorem permute.spec (a : Array S 25#usize) :
     kernels.permute L a ⦃ r => ∀ k < K.width, K.state r k = Keccak.keccakF1600 (K.state a k) ⦄ := by
-  simpa [kernels.permute, Keccak.keccakF1600] using permute_loop.spec K 24 a 0#usize (by simp)
+  refine WP.spec_bind (rounds.spec K a 24#usize 12 rfl (by decide)) fun ⟨b, c⟩ hb ↦ ?_
+  change ok b ⦃ _ ⦄
+  rw [WP.spec_ok]
+  exact fun k hk ↦ (hb k hk).1
 
-/-- The loop of `permute_first` from round `i` on: the specification's rounds, except the last. -/
-theorem permute_first_loop.spec (n : ℕ) (a : Array S 25#usize) (i : Std.Usize)
-    (h : i.val + n = 23) :
-    kernels.permute_first_loop L a i ⦃ r => ∀ k < K.width,
-      Keccak.round (K.state r k) (word (keccak.RC.val[23]'(by simp))) =
-        (Keccak.keccakRC.drop i.val).foldl Keccak.round (K.state a k) ⦄ := by
-  induction n generalizing a i with
-  | zero =>
-    have hi : ¬ i < 23#usize := by scalar_tac
-    have h23 : i.val = 23 := by omega
-    rw [kernels.permute_first_loop, ite_eq_right hi, WP.spec_ok, RC_spec 23 (by decide), h23]
-    exact fun _ _ ↦ rfl
-  | succ n ih =>
-    have hi : i < 23#usize := by scalar_tac
-    have hk : i.val < 24 := by omega
-    rw [kernels.permute_first_loop, ite_eq_left hi]
-    refine WP.spec_bind (Array.index_usize_spec keccak.RC i (by simpa using hk)) fun rc hrc ↦ ?_
-    refine WP.spec_bind (kernels_round.spec K a rc) fun b hb ↦ ?_
-    refine WP.spec_bind (UScalar.add_spec (by scalar_tac)) fun j hj ↦ ?_
-    have hj : j.val = i.val + 1 := by simpa using hj
-    refine WP.spec_mono (ih b j (by omega)) fun r hr k hkw ↦ ?_
-    rw [hr k hkw, hb k hkw, hrc, RC_spec i.val hk, hj,
-      List.drop_eq_getElem_cons (i := i.val) (by simp [Keccak.keccakRC]; omega), List.foldl_cons]
+theorem index_RC22 :
+    Array.index_usize keccak.RC 22#usize = ok (keccak.RC.val[22]'(by simp)) := by
+  simp [Array.index_usize]
 
 theorem index_RC23 :
     Array.index_usize keccak.RC 23#usize = ok (keccak.RC.val[23]'(by simp)) := by
@@ -244,40 +394,59 @@ set_option maxRecDepth 4096 in
 theorem permute_first.spec (a : Array S 25#usize) :
     kernels.permute_first L a ⦃ r => ∀ k < K.width, ∀ i < 3,
       K.lane r.val[i]! k = Keccak.lane (Keccak.keccakF1600 (K.state a k)) i ⦄ := by
-  refine WP.spec_bind (permute_first_loop.spec K 23 a 0#usize (by simp)) fun b hb ↦ ?_
-  have hb : ∀ k < K.width, Keccak.round (K.state b k) (word (keccak.RC.val[23]'(by simp))) =
-      Keccak.keccakF1600 (K.state a k) := by simpa [Keccak.keccakF1600] using hb
+  refine WP.spec_bind (rounds.spec K a 22#usize 11 rfl (by decide)) fun ⟨b, c⟩ hb ↦ ?_
+  simp only [index_RC22, bind_ok]
+  refine WP.spec_bind (kernels_round.spec K b b c _ fun k hk ↦ (hb k hk).2) fun ⟨c, d⟩ hd ↦ ?_
+  change Std.bind (Array.index_usize c _) _ ⦃ _ ⦄
+  have hc : ∀ k < K.width, K.Parities d c k := fun k hk ↦ (hd k hk).2
+  have hb : ∀ k < K.width, Keccak.round (K.state d k) (word (keccak.RC.val[23]'(by simp))) =
+      Keccak.keccakF1600 (K.state a k) := by
+    intro k hk
+    have e := (hd k hk).1
+    simp only at e
+    rw [e, (hb k hk).1, RC_spec 22 (by decide), RC_spec 23 (by decide)]
+    rfl
+  clear hd
   obtain ⟨rc, hrc⟩ : ∃ rc, rc = keccak.RC.val[23]'(by simp) := ⟨_, rfl⟩
   have index_rc := index_RC23
   rw [← hrc] at hb index_rc
-  obtain ⟨l, hl, rfl⟩ := exists_make b
-  match l, hl with
+  obtain ⟨l, hl, rfl⟩ := exists_make d
+  obtain ⟨n, hn, rfl⟩ := exists_make c
+  match l, hl, n, hn with
   | [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19,
-      a20, a21, a22, a23, a24], hl =>
-    simp only [bind_ok, WP.spec_ok, K.splat_ok, K.xor_ok, K.xor3_ok, index_rc,
+      a20, a21, a22, a23, a24], hl,
+    [c0, c1, c2, c3, c4], hn =>
+    simp only [bind_ok, WP.spec_ok, K.splat_ok, K.xor_ok, index_rc,
       K.xor_rotated_ok, K.chi_ok, List.getD_cons_zero, List.getD_cons_succ,
-      index_make _ _ 0#usize 0 rfl (by decide), index_make _ _ 1#usize 1 rfl (by decide),
-      index_make _ _ 2#usize 2 rfl (by decide), index_make _ _ 3#usize 3 rfl (by decide),
-      index_make _ _ 4#usize 4 rfl (by decide), index_make _ _ 5#usize 5 rfl (by decide),
-      index_make _ _ 6#usize 6 rfl (by decide), index_make _ _ 7#usize 7 rfl (by decide),
-      index_make _ _ 8#usize 8 rfl (by decide), index_make _ _ 9#usize 9 rfl (by decide),
-      index_make _ _ 10#usize 10 rfl (by decide), index_make _ _ 11#usize 11 rfl (by decide),
-      index_make _ _ 12#usize 12 rfl (by decide), index_make _ _ 13#usize 13 rfl (by decide),
-      index_make _ _ 14#usize 14 rfl (by decide), index_make _ _ 15#usize 15 rfl (by decide),
-      index_make _ _ 16#usize 16 rfl (by decide), index_make _ _ 17#usize 17 rfl (by decide),
-      index_make _ _ 18#usize 18 rfl (by decide), index_make _ _ 19#usize 19 rfl (by decide),
-      index_make _ _ 20#usize 20 rfl (by decide), index_make _ _ 21#usize 21 rfl (by decide),
-      index_make _ _ 22#usize 22 rfl (by decide), index_make _ _ 23#usize 23 rfl (by decide),
-      index_make _ _ 24#usize 24 rfl (by decide),
-      K.xor_rotate_ok rotation14, K.xor_rotate_ok rotation21, K.xor_rotate_ok rotation43,
+      index_make (m := 25#usize) _ _ 0#usize 0 rfl (by decide),
+      index_make (m := 25#usize) _ _ 6#usize 6 rfl (by decide),
+      index_make (m := 25#usize) _ _ 12#usize 12 rfl (by decide),
+      index_make (m := 25#usize) _ _ 18#usize 18 rfl (by decide),
+      index_make (m := 25#usize) _ _ 24#usize 24 rfl (by decide),
+      index_make (m := 5#usize) _ _ 0#usize 0 rfl (by decide),
+      index_make (m := 5#usize) _ _ 1#usize 1 rfl (by decide),
+      index_make (m := 5#usize) _ _ 2#usize 2 rfl (by decide),
+      index_make (m := 5#usize) _ _ 3#usize 3 rfl (by decide),
+      index_make (m := 5#usize) _ _ 4#usize 4 rfl (by decide),
+      K.xor_rotate_ok rotation14,
+      K.xor_rotate_ok rotation21,
+      K.xor_rotate_ok rotation43,
       K.xor_rotate_ok rotation44]
     intro k hk i hi
+    have h0 := hc k hk 0 (by decide)
+    have h1 := hc k hk 1 (by decide)
+    have h2 := hc k hk 2 (by decide)
+    have h3 := hc k hk 3 (by decide)
+    have h4 := hc k hk 4 (by decide)
+    simp at h0 h1 h2 h3 h4
     rw [← hb k hk]
     simp only [K.state_make, round_eq, linear_lanes, chi_lanes, rot_zero, Array.make_val]
     interval_cases i <;>
-      simp [Keccak.lane, K.lane_splat hk, K.lane_xor hk, K.lane_xor3 hk, K.lane_xor_rotated hk,
-        K.lane_chi hk, UInt64.xor_assoc,
-        K.lane_xor_rotate rotation14 hk, K.lane_xor_rotate rotation21 hk,
-      K.lane_xor_rotate rotation43 hk, K.lane_xor_rotate rotation44 hk]
+      simp [Keccak.lane, K.lane_splat hk, K.lane_xor hk, K.lane_xor_rotated hk,
+        K.lane_chi hk, UInt64.xor_assoc, h0, h1, h2, h3, h4,
+        K.lane_xor_rotate rotation14 hk,
+      K.lane_xor_rotate rotation21 hk,
+      K.lane_xor_rotate rotation43 hk,
+      K.lane_xor_rotate rotation44 hk]
 
 end libxmss.Proofs
