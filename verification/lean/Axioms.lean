@@ -38,3 +38,9 @@ open libxmss.Proofs
 #print axioms Engine.verify.refuses
 #print axioms signer.verify.spec
 #print axioms signer.verify_batch.spec
+
+-- leanVRF: its specification in Lean, over all slots, against the official one.
+#print axioms Vrf.shake256_eq
+#print axioms Vrf.secret_official
+#print axioms Vrf.root_official
+#print axioms Vrf.proof_official

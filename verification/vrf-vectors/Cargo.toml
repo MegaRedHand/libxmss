@@ -1,0 +1,13 @@
+# Writes ../../crates/xmss/tests/vectors/vrf.txt with leanVM's leanVRF. A workspace of its own: nothing
+# else here needs leanVM.
+[workspace]
+
+[package]
+name = "vrf-vectors"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+keccak256 = { git = "https://github.com/leanEthereum/leanVM.git", rev = "521e2b25005600713d485a0fa9e89d8db240baec" }
+lean_vrf = { git = "https://github.com/leanEthereum/leanVM.git", rev = "521e2b25005600713d485a0fa9e89d8db240baec" }

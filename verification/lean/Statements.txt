@@ -224,6 +224,18 @@ libxmss.Proofs.signer.verify_batch.spec (claims : Aeneas.Std.Slice libxmss.lanes
           (↑out)[i]! =
             libxmss.Proofs.run
               (leanXMSS.Spec.verify (libxmss.Proofs.bytes ↑pk) (libxmss.Proofs.bytes ↑m) (libxmss.Proofs.bytes ↑sig))
+libxmss.Proofs.Vrf.shake256_eq (d : leanXMSS.Spec.Bytes) (L : ℕ) :
+  EthVRF.Shake.shake256 d L = libxmss.Proofs.run (leanXMSS.Spec.shake256 d L)
+libxmss.Proofs.Vrf.secret_official (seed : LeanVrf.Bytes) (i : ℕ) :
+  LeanVrf.secret seed i =
+    List.drop (40 * (i % 1024))
+      (EthVRF.Shake.shake256 (LeanVrf.secretDomain ++ seed ++ LeanVrf.littleEndian 8 (i / 1024)) (40 * (i % 1024) + 40))
+libxmss.Proofs.Vrf.root_official (seed : LeanVrf.Bytes) :
+  LeanVrf.publicKeyBytes seed 0 (2 ^ 32 - 1) = libxmss.Proofs.Vrf.pyNode seed 32 0
+libxmss.Proofs.Vrf.proof_official (seed : LeanVrf.Bytes) (slot : ℕ) (h : slot < 2 ^ 32) :
+  LeanVrf.proveBytes seed 0 (2 ^ 32 - 1) slot =
+    LeanVrf.secret seed slot ++
+      (List.map (fun k => libxmss.Proofs.Vrf.pyNode seed k (slot / 2 ^ k ^^^ 1)) (List.range 32)).flatten
 def libxmss.Proofs.state : Aeneas.Std.Array Aeneas.Std.U64 25#usize → leanXMSS.Model.KeccakState :=
 fun a => Vector.mk (List.map libxmss.Proofs.word ↑a).toArray ⋯
 def libxmss.Proofs.word : Aeneas.Std.U64 → UInt64 :=
@@ -745,3 +757,12 @@ fun {motive} t sign signAgain =>
   libxmss.Proofs.Call.rec (motive := fun t => (Nat.hasNotBit 12 t.ctorIdx → motive t) → motive t)
     (fun e «else» => «else» ⋯) (fun n «else» => «else» ⋯) (fun e m «else» => sign e m) (fun e m «else» => signAgain e m)
     t
+def libxmss.Proofs.Vrf.pyNode : LeanVrf.Bytes → ℕ → ℕ → LeanVrf.Bytes :=
+fun seed x x_1 => Nat.brecOn (motive := fun x => ℕ → LeanVrf.Bytes) x (libxmss.Proofs.Vrf.pyNode._f seed) x_1
+@[reducible] def libxmss.Proofs.Vrf.pyNode._f : LeanVrf.Bytes →
+  (x : ℕ) → Nat.below (motive := fun x => ℕ → LeanVrf.Bytes) x → ℕ → LeanVrf.Bytes :=
+fun seed x f x_1 =>
+  (match (motive := (x : ℕ) → ℕ → Nat.below (motive := fun x => ℕ → LeanVrf.Bytes) x → LeanVrf.Bytes) x, x_1 with
+    | 0, i => fun x => LeanVrf.leaf (LeanVrf.secret seed i) i
+    | h.succ, i => fun x => LeanVrf.shake40 (x.1 (2 * i) ++ x.1 (2 * i + 1)))
+    f

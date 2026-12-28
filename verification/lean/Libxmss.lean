@@ -7,3 +7,4 @@ import Libxmss.Proofs.Signer.Made
 import Libxmss.Proofs.Signer.Restart
 import Libxmss.Proofs.Signer.Verify
 import Libxmss.Proofs.Verify
+import Libxmss.Proofs.Vrf.Official

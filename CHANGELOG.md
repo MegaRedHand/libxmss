@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- X-069: a specification of leanVRF in Lean, the one of eth-xmss-vrf at `26b64d1`. Its secrets, root and proofs
+  over all slots are proven equal to the official Python (consensus-specs `94a7e43`), written again in Lean.
+  leanVM, the official Python and the Lean agree on 13 keys, 37 proofs and 99 verdicts (`make vrf-vectors`).
+  Reviewed independently.
 - X-071: the Keccak round of the engine works on one row at a time and goes back and forth between two states,
   which needs fewer registers. The AVX2 kernel also asks for BMI1 and BMI2; without them, a CPU gets the scalar
   one. Before and after, one thread:

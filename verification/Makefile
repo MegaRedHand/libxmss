@@ -12,6 +12,9 @@
 #   make kraken-crosscheck
 #                  proves that the models of the x86-64 vector instructions are the ones of Kraken,
 #                  a semantics of x86-64 written by others, for the instructions that it has
+#   make vrf-vectors
+#                  leanVM, the official specification of leanVRF in Python and the one in Lean must agree
+#                  on ../crates/xmss/tests/vectors/vrf.txt. It downloads the official one
 #   make test-scripts
 #                  tests the scripts of these checks
 #   make proofs    builds the proofs about both models, and checks the axioms and the statements of the
@@ -36,7 +39,7 @@ AENEAS_FLAGS := -backend lean -split-files -loops-to-rec -all-computable
 assemble-x86_64:
 	./scripts/assemble_x86_64.sh
 
-.PHONY: assemble-x86_64 instructions kraken-crosscheck extract extract-aarch64 extract-x86_64 check-model \
+.PHONY: vrf-vectors assemble-x86_64 instructions kraken-crosscheck extract extract-aarch64 extract-x86_64 check-model \
   proofs statements recheck difftest planted-bugs test-scripts clean
 
 # The code that is not translated, and why, is in lean/Libxmss/Code/FunsExternal.lean.
@@ -110,6 +113,13 @@ recheck-%:
 difftest:
 	cd lean && lake build
 	cd difftest && cargo test --release -- --nocapture
+
+VRF_VECTORS := ../crates/xmss/tests/vectors/vrf.txt
+
+vrf-vectors:
+	cd vrf-vectors && cargo run --release --locked | cmp - ../$(VRF_VECTORS)
+	python3 -I vrf-vectors/check.py $(VRF_VECTORS)
+	cd lean && lake exe vrf-vectors < ../$(VRF_VECTORS)
 
 planted-bugs:
 	python3 -I scripts/planted_bugs.py

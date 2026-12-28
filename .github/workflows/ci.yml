@@ -69,6 +69,7 @@ jobs:
         working-directory: verification/lean
       - run: make -C verification proofs
       - run: make -C verification recheck
+      - run: make -C verification vrf-vectors
       - run: make -C verification difftest
       - run: python3 -I verification/scripts/planted_bugs.py proof
 

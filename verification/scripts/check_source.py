@@ -2,7 +2,7 @@
 
 Usage: python3 -I scripts/check_source.py lean     (from verification/)
 
-Reads lakefile.lean, Libxmss.lean and Libxmss/**/*.lean, without their comments. The axiom check
+Reads lakefile.lean, VrfVectors.lean, Libxmss.lean and Libxmss/**/*.lean, without their comments. The axiom check
 sees most of these too, but only in the main theorems, and not `debug.skipKernelTC`: with it a wrong
 proof has no axiom to report.
 
@@ -33,7 +33,7 @@ def problems(text):
 
 def main():
     root = pathlib.Path(sys.argv[1])
-    paths = [root / "lakefile.lean", root / "Libxmss.lean", *sorted(root.glob("Libxmss/**/*.lean"))]
+    paths = [root / "lakefile.lean", root / "VrfVectors.lean", root / "Libxmss.lean", *sorted(root.glob("Libxmss/**/*.lean"))]
     templates = {root / "Libxmss/Code" / f"{name}External_Template.lean" for name in ("Funs", "Types")}
     paths = [path for path in paths if path not in templates]
     bad = 0
