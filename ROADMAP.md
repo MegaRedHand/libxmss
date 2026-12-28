@@ -92,7 +92,7 @@ In this order. A lower one waits when it conflicts with a higher one.
   is faster than leanVM on the same machine at key generation, signing and verification
   ([numbers](CHANGELOG.md)). Only the 9700X was idle: the others were 93% to 97% idle.
   **Corrected the same day:** the benchmark slowed leanVM down. Measured on its own, it verifies one signature
-  faster than our AVX2 kernel (26.6 against 28.3 us on a Ryzen 5 3600, busy). That criterion is open again,
+  faster than our AVX2 kernel (26.2 against 27.9 us on an idle Ryzen 5 3600). That criterion is open again,
   as X-071. All others still hold.
 - **Phase 5, 2026-12-28: passed.** G1 to G5 are proven for the default build, except that threads are
   assumed to return what one does, and tested. Each operation is measured against leanVM. The next phase

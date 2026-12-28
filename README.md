@@ -63,20 +63,20 @@ times as long as libxmss each takes.
 | Verification | **12.6 µs** | 14.3 µs (1.1x) | 19.8 µs (1.6x) |
 | Verification, in batches of 64 | **8.9 µs** | 14.3 µs (1.6x) | 19.8 µs (2.2x) |
 
-**Ryzen 5 3600, AVX2** (provisional: the machine was busy)
+**Ryzen 5 3600, AVX2**
 
 | | libxmss | leanVM | eth-xmss-vrf |
 |---|---|---|---|
-| Key generation, a leaf | **35.1 µs** | 40.3 µs (1.1x) | 61.7 µs (1.8x) |
-| Signing, average of 64 | **10.8 ms** | 55.1 ms (5.1x) | 80.6 ms (7.5x) |
-| Verification | 28.3 µs | **26.6 µs** (0.9x) | 40.1 µs (1.4x) |
-| Verification, in batches of 64 | **17.8 µs** | 26.6 µs (1.5x) | 40.1 µs (2.3x) |
+| Key generation, a leaf | **34.0 µs** | 39.8 µs (1.2x) | 59.4 µs (1.7x) |
+| Signing, average of 64 | **10.0 ms** | 53.2 ms (5.3x) | 77.5 ms (7.7x) |
+| Verification | 27.9 µs | **26.2 µs** (0.9x) | 39.1 µs (1.4x) |
+| Verification, in batches of 64 | **17.4 µs** | 26.2 µs (1.5x) | 39.1 µs (2.3x) |
 
 Signing is so much faster mostly because a `Signer` keeps the 1,024 leaves around the next one, which the
 others hash again for each signature. The others have no verification in batches.
 
-With all 11 threads of the M3 Pro, a leaf takes 2.8 µs, and 6.7 µs in eth-xmss-vrf. leanVM makes a key
-with one thread.
+With every thread, a leaf takes 5.9 µs on the 3600 (12 threads) and 2.8 µs on the M3 Pro (11). In
+eth-xmss-vrf it takes 9.5 µs (1.6x) and 6.7 µs (2.4x). leanVM makes a key with one thread.
 
 ### A full key
 
@@ -109,9 +109,8 @@ A good GPU is faster than libxmss, which uses none.
 ### How it was measured
 
 With `tools/bench`, in December 2026. Each library is a program of its own, built with thin LTO and for each
-CPU: in one program with the others, leanVM was slower. On the 9700X and the 3600, on one core beside a running
-node: the middle of three runs on the 9700X, 98% idle, and the best of six on the 3600, 3% to 55% idle. On the
-M3 Pro, the best of six runs beside other work. The better of a build for that very CPU and one for
+CPU: in one program with the others, leanVM was slower. On the 3600, 99% idle, and on the 9700X, 98% idle
+beside a running node: the middle of three runs. On the M3 Pro, the best of six runs beside other work. The better of a build for that very CPU and one for
 `x86-64-v3` counts. The time with 16 threads is from an idle 9700X, before key generation began to zero its
 stack.
 
