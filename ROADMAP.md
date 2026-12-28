@@ -18,6 +18,7 @@ path is proven in Lean to return exactly what the
 - **X-068:** done on a local branch of `orb-devnet-1`: same keys, signatures and key files as leanVM, and
   its tests pass. It cannot be pushed while this repository is private. `pq-devnet-5` first needs leanVM
   0.26. A signer keeps 48 KiB for each key, which may be too much for thousands of validators.
+- **After it:** phase 7, leanVRF. It does not need the repository to be public.
 - **Waiting for the owner:** going public.
 
 ## Priorities
@@ -61,6 +62,7 @@ In this order. A lower one waits when it conflicts with a higher one.
 | 4. Kernels | AVX-512, AVX2 and NEON+SHA3 Keccak | Each kernel proven equal to scalar, each instruction model tested on a real CPU (X-063), X-064 done, each faster than leanVM's on the same machine |
 | 5. Algorithms | Lane scheduling, warm subtree, nonce search, threads | G1 to G5 proven for the default build; benchmarks for each operation against leanVM |
 | 6. Release | 0.1 | Fuzzing (X-066), planted bugs all caught (X-061), trust report (X-065), secret handling checked (X-050), ethlambda's PQ branches run it |
+| 7. leanVRF | The VRF of leanVM, which validators reveal RANDAO with | X-069 and X-070 done: the same roots and proofs as leanVM, proven equal to a Lean specification, and faster than leanVM on the same machine |
 
 ## Phase gates
 
@@ -100,6 +102,8 @@ IDs are never reused. A finished task moves to the changelog.
 |---|---|---|---|
 | X-068 | ethlambda's PQ branches run libxmss | Their tests pass, on a branch that anyone can build | X-051 |
 | X-051 | Switch CI on when the repository goes public | All jobs pass on `main`; `main` is protected | |
+| X-069 | A Lean specification of leanVRF | Key generation, proofs and their verification, written from leanVM's `doc/lean_vrf` and compared with its Rust on the same inputs: there is none in Lean today. Reviewed independently, as it joins what is trusted | |
+| X-070 | leanVRF in Rust | Same roots, proofs and caches as leanVM's `lean_vrf`. Proven equal to X-069 and never to panic. Key generation on several threads, that can stop and go on. Every operation measured against leanVM on Arm, AVX2 and AVX-512 | X-069 |
 
 ## Not planned
 

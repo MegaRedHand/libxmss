@@ -2,6 +2,12 @@
 
 Newest first. An answer counts when the owner gave it; its date is here.
 
+## 2026-12-28
+
+- **leanVRF** joins the roadmap, as phase 7: a validator needs a VRF key beside its leanXMSS key.
+- **AVX-512** stays.
+- **Still private.**
+
 ## 2026-12-24
 
 - **Name:** `libxmss`.

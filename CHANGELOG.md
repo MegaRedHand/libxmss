@@ -9,7 +9,8 @@
 - X-012, X-031, X-032: libxmss and leanVM on x86-64, one thread, both built for `x86-64-v3` and choosing
   their instructions at run time (`RAYON_NUM_THREADS=1 taskset -c N bench`). With AVX-512: a Ryzen 7 9700X,
   idle, the middle of five runs. With AVX2: a Ryzen 5 3600, the other cores 94% to 95% idle, the middle of
-  seven. On that one leanVM's key generation took 49.4 to 49.9 us in earlier runs.
+  seven. On that one leanVM's key generation took about 49.6 us in all
+  other runs, which the README uses.
 
   | | libxmss, AVX-512 | leanVM | libxmss, AVX2 | leanVM |
   |---|---|---|---|---|
