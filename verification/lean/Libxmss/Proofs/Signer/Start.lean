@@ -56,7 +56,7 @@ theorem Keygen.new.spec (seed : Array Std.U8 32#usize) (b : Std.U32) (l : Hashes
         FirstRight seed b l)) ∧
       ∀ g, o = some g → g.seed = seed ∧ g.b = b ∧ g.nodes = l ∧
         scheme.key_values seed b = ok (g.p, g.prf) ⦄ := by
-  rw [signer.Keygen.new, tree.HEIGHT]
+  rw [signer.Keygen.new, signer.Keygen.start, tree.HEIGHT]
   by_cases hb : b.val ≤ 32
   swap
   · have hgt : b > 32#u32 := by scalar_tac

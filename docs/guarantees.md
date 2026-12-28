@@ -75,7 +75,11 @@ Tested, not proven.
   from the nonce in the signature that gives the first one. That is one output of a keyed hash, for that
   message only.
 - **Wiping:** the seed and the nonce key are zeroed when a key, a signer or a key generation is
-  dropped. Copies that the compiler left on the stack are not.
+  dropped. Key generation and signing zero the stack they used before they return, also on the threads
+  that make a key. In a release build, `tests/stack.rs` looks there for the seed, the nonce key and the
+  start of the chains, on the calling thread. It does not look for what they can be computed from, such
+  as the state of a hash. Copies can stay in registers, and where a key was before it moved, as into
+  `Signer::new`.
 
 ## Not guaranteed by a proof
 

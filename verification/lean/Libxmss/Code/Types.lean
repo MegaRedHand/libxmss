@@ -109,7 +109,7 @@ structure sponge.Sponge where
   «at» : Std.Usize
 
 /-- [libxmss::scheme::SecretKey]
-    Source: 'crates/xmss/src/scheme.rs', lines 19:0-27:1
+    Source: 'crates/xmss/src/scheme.rs', lines 20:0-28:1
     Visibility: public -/
 structure scheme.SecretKey where
   seed : Array Std.U8 32#usize
@@ -119,8 +119,13 @@ structure scheme.SecretKey where
   b : Std.U32
   upper : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize))
 
+/-- [libxmss::wipe::WipeStack]
+    Source: 'crates/xmss/src/wipe.rs', lines 26:0-26:28 -/
+@[reducible]
+def wipe.WipeStack := Unit
+
 /-- [libxmss::signer::Keygen]
-    Source: 'crates/xmss/src/signer.rs', lines 49:0-55:1
+    Source: 'crates/xmss/src/signer.rs', lines 50:0-56:1
     Visibility: public -/
 structure signer.Keygen where
   seed : Array Std.U8 32#usize
@@ -130,7 +135,7 @@ structure signer.Keygen where
   nodes : alloc.vec.Vec (Array Std.U8 20#usize)
 
 /-- [libxmss::signer::Signer]
-    Source: 'crates/xmss/src/signer.rs', lines 151:0-160:1
+    Source: 'crates/xmss/src/signer.rs', lines 169:0-178:1
     Visibility: public -/
 structure signer.Signer where
   key : scheme.SecretKey
@@ -141,7 +146,7 @@ structure signer.Signer where
   threads : Std.Usize
 
 /-- [libxmss::signer::Refused]
-    Source: 'crates/xmss/src/signer.rs', lines 141:0-148:1
+    Source: 'crates/xmss/src/signer.rs', lines 159:0-166:1
     Visibility: public -/
 @[discriminant isize]
 inductive signer.Refused where

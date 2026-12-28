@@ -167,6 +167,7 @@ RUST = [
      "if thread::Builder::new().spawn_scoped(scope, &work).is_err() {\n                break;\n            }",
      "thread::Builder::new().spawn_scoped(scope, &work).unwrap();"),
     ("parallel: the calling thread does not work", f"{SRC}/parallel.rs", "        work();\n", ""),
+    ("wipe: an operation leaves its stack", f"{SRC}/wipe.rs", "        wipe_stack();\n", ""),
     ("wipe: the seed of a key stays", f"{SRC}/wipe.rs", "for SecretKey {\n    fn drop(&mut self) {\n        wipe(&mut self.seed);",
      "for SecretKey {\n    fn drop(&mut self) {"),
     ("wipe: the randomizers' secret of a key stays", f"{SRC}/wipe.rs",
@@ -191,8 +192,8 @@ PROOF = [
     ("tree: the children are swapped", "Verify", "tree.climb_loop", "if i2 = 0#u32", "if i2 = 1#u32"),
     ("tree: the surrogate is of node 0", "Keygen", "tree.surrogate", "z 1#u32", "z 0#u32"),
     # Not in RUST: the test of the bound would hash 2^33 one-time keys before it fails.
-    ("scheme: keys over 2^33 leaf indices", "Keygen", "scheme.keygen", "tree.HEIGHT", "33#u32"),
-    ("scheme: one leaf index too many", "Sign", "scheme.sign", "i >= i1", "i > i1"),
+    ("scheme: keys over 2^33 leaf indices", "Keygen", "scheme.make_key", "tree.HEIGHT", "33#u32"),
+    ("scheme: one leaf index too many", "Sign", "scheme.signature", "i >= i1", "i > i1"),
     ("scheme: longer public keys", "Verify", "scheme.verify", "i != i1", "i < i1"),
     ("scheme: shorter messages", "Verify", "scheme.verify", "i2 != hash", "i2 > hash"),
 
@@ -247,7 +248,7 @@ PROOF = [
      "i3 ^^^ 1#u32", "i3 ^^^ 0#u32"),
     ("signer: a resumed key makes the first nodes again", "Signer.Keygen", "signer.Keygen.advance",
      "UScalar.cast .U32 i)", "UScalar.cast .U32 0#usize)"),
-    ("signer: an unfinished key", "Signer.Keygen", "signer.Keygen.finish", "i > 0#usize", "i > 1#usize"),
+    ("signer: an unfinished key", "Signer.Keygen", "signer.Keygen.signer", "i > 0#usize", "i > 1#usize"),
     ("signer: a batch keeps the verdicts of the lanes that it does not use", "Signer.Verify",
      "signer.verify_batch_loop", "append out a i4", "append out a width"),
 ]

@@ -12,6 +12,7 @@ use crate::dispatch::Engine;
 use crate::hash::{Hash, Seed};
 use crate::lanes::Counter;
 use crate::signer::root;
+use crate::wipe::WipeStack;
 
 /// More threads than this gain nothing.
 const MAX_THREADS: usize = 1024;
@@ -67,6 +68,7 @@ pub fn roots(
     let next = AtomicU64::new(from as u64);
     let out = Mutex::new(vec![[0; 20]; (to - from) as usize]);
     on_threads(threads.min((to - from) as usize), || {
+        let _wipe = WipeStack;
         loop {
             let j = next.fetch_add(1, Ordering::Relaxed);
             if j >= to as u64 {

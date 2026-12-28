@@ -41,7 +41,7 @@ assemble-x86_64:
 
 # The code that is not translated, and why, is in lean/Libxmss/Code/FunsExternal.lean.
 START := keccak::keccak_f scheme::keygen scheme::sign scheme::verify signer
-OPAQUE := core::core_arch crate::parallel crate::dispatch::_::detect crate::wipe::wipe
+OPAQUE := core::core_arch crate::parallel crate::dispatch::_::detect crate::wipe::wipe crate::wipe::wipe_stack
 
 extract: extract-aarch64 extract-x86_64
 

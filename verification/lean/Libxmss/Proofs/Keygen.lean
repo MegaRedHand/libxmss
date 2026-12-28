@@ -96,7 +96,7 @@ theorem keygen.spec (seed : Array Std.U8 32#usize) (b : Std.U32) :
         ∃ pk sk, o = some (pk, sk) ∧ Valid sk ∧
           (bytes pk.val, secretKey sk) = run (Spec.keygen (bytes seed.val) ⟨b.val, by simp [Spec.H]; omega⟩)
       else o = none ⦄ := by
-  rw [scheme.keygen, tree.HEIGHT]
+  rw [scheme.keygen, scheme.make_key, tree.HEIGHT]
   by_cases hb : b.val ≤ 32
   · have hgt : ¬ b > 32#u32 := by scalar_tac
     rw [ite_eq_right hgt]

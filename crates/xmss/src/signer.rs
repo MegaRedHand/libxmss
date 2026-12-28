@@ -8,6 +8,7 @@ use crate::parallel;
 use crate::scheme::{PublicKey, SIGNATURE_LEN, SecretKey, Signature, assemble, cached, key_values};
 use crate::sponge::Sponge;
 use crate::tree::HEIGHT;
+use crate::wipe::WipeStack;
 use crate::wots::{ATTEMPTS, VALUES_LEN, digits};
 
 /// Whether `signature` is a signature of `m` under `public`.
@@ -57,11 +58,18 @@ pub struct Keygen {
 impl Keygen {
     /// Starts the key of `seed` over the leaf indices below `2^b`, or goes on from `nodes`, those that
     /// [`Keygen::nodes`] gave. `None` if `b > 32`, if there are too many nodes, or if the first one is
-    /// not of this seed and `b`. The others are not checked: a wrong one makes a key whose signatures
-    /// do not verify.
+    /// not of this seed and `b`. The others are not checked, and a wrong one makes another public key. So
+    /// compare the one from [`Keygen::finish`] with the one you registered, stored apart from the nodes:
+    /// signing under both at the same leaf indices lets others forge signatures.
     ///
     /// One seed makes one key: never use a seed twice, not even with another `b`.
     pub fn new(seed: &Seed, b: u32, nodes: Vec<Hash>) -> Option<Keygen> {
+        let _wipe = WipeStack;
+        Keygen::start(seed, b, nodes)
+    }
+
+    #[inline(never)]
+    fn start(seed: &Seed, b: u32, nodes: Vec<Hash>) -> Option<Keygen> {
         if b > HEIGHT || nodes.len() > 1 << (b - cached(b)) {
             return None;
         }
@@ -90,6 +98,7 @@ impl Keygen {
 
     /// Makes up to `count` nodes more on `threads` threads.
     pub fn advance(&mut self, count: usize, threads: usize) {
+        let _wipe = WipeStack;
         let from = self.nodes.len() as u32;
         let left = self.left();
         let to = from + (if count < left { count } else { left }) as u32;
@@ -117,7 +126,15 @@ impl Keygen {
     ///
     /// `next_leaf` is 0 for a key that never signed. For any other it is the last
     /// [`Signer::next_leaf`] that was stored: see [`Signer::new`].
+    ///
+    /// For a key made before, check that the public key is the registered one: see [`Keygen::new`].
     pub fn finish(mut self, next_leaf: u64) -> Option<(PublicKey, Signer)> {
+        let _wipe = WipeStack;
+        self.signer(next_leaf)
+    }
+
+    #[inline(never)]
+    fn signer(&mut self, next_leaf: u64) -> Option<(PublicKey, Signer)> {
         if self.left() > 0 {
             return None;
         }
@@ -130,6 +147,7 @@ impl Keygen {
 }
 
 /// Node `j` of level `height`.
+#[inline(never)]
 pub(crate) fn root(engine: Engine, p: &Hash, seed: &Seed, height: u32, j: u32) -> Hash {
     let mut tree = Box::new([[0; 3]; 2048]);
     engine.subtree(p, seed, j << height, height, &mut tree);
@@ -189,11 +207,13 @@ impl Signer {
     /// Hashes the one-time keys around leaf index `e`, if they are not at hand, so that signing there is
     /// fast. Signing does it too: it takes most of the time of the first signature in each 1,024.
     pub fn prepare(&mut self, e: u32) {
+        let _wipe = WipeStack;
         if (e as u64) < 1 << self.key.b {
             self.fill(e);
         }
     }
 
+    #[inline(never)]
     fn fill(&mut self, e: u32) {
         let height = cached(self.key.b);
         let first = (e >> height) << height;
@@ -211,6 +231,7 @@ impl Signer {
 
     /// The signature of `m` at leaf index `e`, which then counts as used, with every one below it.
     pub fn sign(&mut self, e: u32, m: &Message) -> Result<Signature, Refused> {
+        let _wipe = WipeStack;
         if e as u64 >= 1 << self.key.b {
             return Err(Refused::OutOfRange);
         }
@@ -227,6 +248,7 @@ impl Signer {
     /// The signature of `m` at a leaf index that may be used already. It is safe only if `m` is the one
     /// message ever signed there: it then gives the same signature again.
     pub fn sign_again_at_used_leaf(&mut self, e: u32, m: &Message) -> Result<Signature, Refused> {
+        let _wipe = WipeStack;
         if e as u64 >= 1 << self.key.b {
             return Err(Refused::OutOfRange);
         }
@@ -240,6 +262,7 @@ impl Signer {
     }
 
     /// The specification's signature, whatever was signed before. `e` is below `2^b`.
+    #[inline(never)]
     fn signature(&mut self, e: u32, m: &Message) -> Option<Signature> {
         self.fill(e);
         let key = &self.key;

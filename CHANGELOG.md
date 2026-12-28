@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- X-050: key generation and signing zero the stack they used, where parts of the seed stayed before
+  ([limits](docs/guarantees.md#side-channels)). They need at least 128 KiB of free stack.
+- `Keygen::new` tells to compare the public key with the registered one when a key is made from stored nodes:
+  a changed node makes another public key, and signing under both lets others forge signatures.
 - X-012, X-031, X-032: libxmss and leanVM on x86-64, one thread, both built for `x86-64-v3` and choosing
   their instructions at run time (`RAYON_NUM_THREADS=1 taskset -c N bench`). With AVX-512: a Ryzen 7 9700X,
   idle, the middle of five runs. With AVX2: a Ryzen 5 3600, the other cores 94% to 95% idle, the middle of

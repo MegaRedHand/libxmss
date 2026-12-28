@@ -5,7 +5,8 @@ public import Libxmss.Code.Types
 /-! The functions that Aeneas does not translate. Written by hand: part of what is trusted.
 
 * The Arm instructions, from Arm's pseudocode. `make instructions` compares them with a CPU.
-* `wipe` overwrites a secret with zeros. Only the `drop` functions call it, and no theorem is about them.
+* `wipe` and `wipe_stack` overwrite secrets with zeros. Only the `drop` functions call them, which the
+  model of the other functions leaves out: no theorem is about them.
 * `Engine::detect` returns some dispatch. Nothing is assumed about which.
 * `parallel::search` and `parallel::roots` are left without a definition. The theorems about several
   threads assume what these two return, in their statement.
@@ -200,3 +201,7 @@ opaque parallel.search
 /-- [libxmss::wipe::wipe] -/
 def wipe.wipe (_secret : Array Std.U8 32#usize) : Result (Array Std.U8 32#usize) :=
   ok (Array.repeat 32#usize 0#u8)
+
+/-- [libxmss::wipe::wipe_stack] -/
+def wipe.wipe_stack : Result Unit :=
+  ok ()

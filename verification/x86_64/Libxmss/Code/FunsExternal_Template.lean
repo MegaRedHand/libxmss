@@ -250,7 +250,7 @@ axiom core.core_arch.x86_64.avx._mm256_extract_epi64
 axiom dispatch.Engine.detect : Result dispatch.Engine
 
 /-- [libxmss::parallel::search]:
-    Source: 'crates/xmss/src/parallel.rs', lines 35:0-55:1
+    Source: 'crates/xmss/src/parallel.rs', lines 36:0-56:1
     Visibility: public -/
 axiom parallel.search
   :
@@ -258,7 +258,7 @@ axiom parallel.search
     → Std.U64 → Result Std.U64
 
 /-- [libxmss::parallel::roots]:
-    Source: 'crates/xmss/src/parallel.rs', lines 58:0-80:1
+    Source: 'crates/xmss/src/parallel.rs', lines 59:0-82:1
     Visibility: public -/
 axiom parallel.roots
   :
@@ -267,6 +267,10 @@ axiom parallel.roots
     (Array Std.U8 20#usize))
 
 /-- [libxmss::wipe::wipe]:
-    Source: 'crates/xmss/src/wipe.rs', lines 11:0-17:1 -/
+    Source: 'crates/xmss/src/wipe.rs', lines 12:0-18:1 -/
 axiom wipe.wipe : Array Std.U8 32#usize → Result (Array Std.U8 32#usize)
+
+/-- [libxmss::wipe::wipe_stack]:
+    Source: 'crates/xmss/src/wipe.rs', lines 35:0-42:1 -/
+axiom wipe.wipe_stack : Result Unit
 

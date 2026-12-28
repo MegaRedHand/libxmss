@@ -3,6 +3,7 @@
 use crate::hash::{FRAME, Hash, KEYS, MESSAGE_LEN, Message, N, Seed, address, hash_at};
 use crate::sponge::Sponge;
 use crate::tree::{HEIGHT, PATH_LEN, climb, leaves, level_above, node, subtree_root, surrogate};
+use crate::wipe::WipeStack;
 use crate::wots::{VALUES_LEN, leaf_from_values, open, randomizer};
 
 /// The secret key keeps the levels of the tree from this one up.
@@ -121,6 +122,12 @@ pub(crate) fn assemble(
 /// Never call this twice with one seed, not even with two different `b`. It hashes `2^b` one-time
 /// keys, about 265 permutations each.
 pub fn keygen(seed: &Seed, b: u32) -> Option<(PublicKey, SecretKey)> {
+    let _wipe = WipeStack;
+    make_key(seed, b)
+}
+
+#[inline(never)]
+fn make_key(seed: &Seed, b: u32) -> Option<(PublicKey, SecretKey)> {
     if b > HEIGHT {
         return None;
     }
@@ -157,6 +164,12 @@ fn path(key: &SecretKey, e: u32) -> [u8; PATH_LEN] {
 ///
 /// Never sign two different messages at one leaf index.
 pub fn sign(key: &SecretKey, e: u32, m: &Message) -> Option<Signature> {
+    let _wipe = WipeStack;
+    signature(key, e, m)
+}
+
+#[inline(never)]
+fn signature(key: &SecretKey, e: u32, m: &Message) -> Option<Signature> {
     if e as u64 >= 1u64 << key.b {
         return None;
     }

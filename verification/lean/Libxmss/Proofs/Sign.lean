@@ -14,7 +14,7 @@ theorem sign.spec (k : scheme.SecretKey) (hk : Valid k) (e : Std.U32) (m : Array
       o.map (fun s ↦ bytes s.val) = run (Spec.sign (secretKey k) e.val (bytes m.val)) ⦄ := by
   have hb := hk.b_le
   have hm : (bytes m.val).length = MSG_LEN := by rw [bytes_length]; simp [MSG_LEN]
-  unfold scheme.sign
+  unfold scheme.sign scheme.signature
   simp only [VALUES_LEN_eq, N_eq, bind_ok, lift,
     usize_add (a := 4#usize) (b := 20#usize) (c := 24#usize) (by simp),
     usize_add (a := 24#usize) (b := 1600#usize) (c := 1624#usize) (by simp)]

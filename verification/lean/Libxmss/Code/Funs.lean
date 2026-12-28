@@ -3175,7 +3175,7 @@ def wots.VALUES_LEN : Result Std.Usize := wots.V * hash.N
 def tree.PATH_LEN : Result Std.Usize := 32#usize * hash.N
 
 /-- [libxmss::scheme::SIGNATURE_LEN]
-    Source: 'crates/xmss/src/scheme.rs', lines 13:0-13:63
+    Source: 'crates/xmss/src/scheme.rs', lines 14:0-14:63
     Visibility: public -/
 @[global_simps, irreducible]
 def scheme.SIGNATURE_LEN : Result Std.Usize := do
@@ -3186,7 +3186,7 @@ def scheme.SIGNATURE_LEN : Result Std.Usize := do
   i2 + i3
 
 /-- [libxmss::scheme::PUBLIC_KEY_LEN]
-    Source: 'crates/xmss/src/scheme.rs', lines 11:0-11:40
+    Source: 'crates/xmss/src/scheme.rs', lines 12:0-12:40
     Visibility: public -/
 @[global_simps, irreducible]
 def scheme.PUBLIC_KEY_LEN : Result Std.Usize := 2#usize * hash.N
@@ -3246,12 +3246,12 @@ def lanes.Claim.new
           })
 
 /-- [libxmss::scheme::CACHED]
-    Source: 'crates/xmss/src/scheme.rs', lines 9:0-9:27
+    Source: 'crates/xmss/src/scheme.rs', lines 10:0-10:27
     Visibility: public -/
 @[global_simps, irreducible] def scheme.CACHED : Std.U32 := 10#u32
 
 /-- [libxmss::wipe::{impl core::ops::drop::Drop for libxmss::scheme::SecretKey}::drop]:
-    Source: 'crates/xmss/src/wipe.rs', lines 20:4-23:5
+    Source: 'crates/xmss/src/wipe.rs', lines 45:4-48:5
     Visibility: public -/
 def scheme.SecretKey.Insts.CoreOpsDropDrop.drop
   (self : scheme.SecretKey) : Result scheme.SecretKey := do
@@ -3260,14 +3260,14 @@ def scheme.SecretKey.Insts.CoreOpsDropDrop.drop
   ok { self with seed := a, prf := a1 }
 
 /-- [libxmss::scheme::cached]:
-    Source: 'crates/xmss/src/scheme.rs', lines 30:0-32:1 -/
+    Source: 'crates/xmss/src/scheme.rs', lines 31:0-33:1 -/
 def scheme.cached (b : Std.U32) : Result Std.U32 := do
   if b < scheme.CACHED
   then ok b
   else ok scheme.CACHED
 
 /-- [libxmss::scheme::key_values]:
-    Source: 'crates/xmss/src/scheme.rs', lines 35:0-50:1 -/
+    Source: 'crates/xmss/src/scheme.rs', lines 36:0-51:1 -/
 def scheme.key_values
   (seed : Array Std.U8 32#usize) (b : Std.U32) :
   Result ((Array Std.U8 20#usize) × (Array Std.U8 32#usize))
@@ -3306,7 +3306,7 @@ def scheme.key_values
   ok (a2, prf1)
 
 /-- [libxmss::scheme::single]:
-    Source: 'crates/xmss/src/scheme.rs', lines 54:0-58:1 -/
+    Source: 'crates/xmss/src/scheme.rs', lines 55:0-59:1 -/
 def scheme.single
   (node : Array Std.U8 20#usize) :
   Result (alloc.vec.Vec (Array Std.U8 20#usize))
@@ -3519,7 +3519,7 @@ def tree.subtree_root
     20#usize)) level1 0#usize
 
 /-- [libxmss::scheme::kept_level]: loop 0:
-    Source: 'crates/xmss/src/scheme.rs', lines 65:4-68:5 -/
+    Source: 'crates/xmss/src/scheme.rs', lines 66:4-69:5 -/
 @[rust_loop]
 def scheme.kept_level_loop
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (b : Std.U32)
@@ -3538,7 +3538,7 @@ def scheme.kept_level_loop
 partial_fixpoint
 
 /-- [libxmss::scheme::kept_level]:
-    Source: 'crates/xmss/src/scheme.rs', lines 61:0-70:1 -/
+    Source: 'crates/xmss/src/scheme.rs', lines 62:0-71:1 -/
 def scheme.kept_level
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (b : Std.U32) :
   Result (alloc.vec.Vec (Array Std.U8 20#usize))
@@ -3563,7 +3563,7 @@ def tree.surrogate
 @[global_simps, irreducible] def tree.HEIGHT : Std.U32 := 32#u32
 
 /-- [libxmss::scheme::upper_levels]: loop 0:
-    Source: 'crates/xmss/src/scheme.rs', lines 77:4-82:5 -/
+    Source: 'crates/xmss/src/scheme.rs', lines 78:4-83:5 -/
 @[rust_loop]
 def scheme.upper_levels_loop0
   (p : Array Std.U8 20#usize) (b : Std.U32)
@@ -3584,7 +3584,7 @@ def scheme.upper_levels_loop0
 partial_fixpoint
 
 /-- [libxmss::scheme::upper_levels]: loop 1:
-    Source: 'crates/xmss/src/scheme.rs', lines 83:4-90:5 -/
+    Source: 'crates/xmss/src/scheme.rs', lines 84:4-91:5 -/
 @[rust_loop]
 def scheme.upper_levels_loop1
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize)
@@ -3610,7 +3610,7 @@ def scheme.upper_levels_loop1
 partial_fixpoint
 
 /-- [libxmss::scheme::upper_levels]:
-    Source: 'crates/xmss/src/scheme.rs', lines 73:0-93:1 -/
+    Source: 'crates/xmss/src/scheme.rs', lines 74:0-94:1 -/
 def scheme.upper_levels
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (b : Std.U32)
   (kept : alloc.vec.Vec (Array Std.U8 20#usize)) :
@@ -3624,7 +3624,7 @@ def scheme.upper_levels
   alloc.vec.Vec.push upper1 level1
 
 /-- [libxmss::scheme::assemble]:
-    Source: 'crates/xmss/src/scheme.rs', lines 96:0-117:1 -/
+    Source: 'crates/xmss/src/scheme.rs', lines 97:0-118:1 -/
 def scheme.assemble
   (seed : Array Std.U8 32#usize) (b : Std.U32) (p : Array Std.U8 20#usize)
   (prf : Array Std.U8 32#usize) (kept : alloc.vec.Vec (Array Std.U8 20#usize))
@@ -3658,10 +3658,17 @@ def scheme.assemble
   let public2 := index_mut_back1 s5
   ok (public2, { seed, p, prf, root, b, upper })
 
-/-- [libxmss::scheme::keygen]:
-    Source: 'crates/xmss/src/scheme.rs', lines 123:0-130:1
+/-- [libxmss::wipe::{impl core::ops::drop::Drop for libxmss::wipe::WipeStack}::drop]:
+    Source: 'crates/xmss/src/wipe.rs', lines 29:4-31:5
     Visibility: public -/
-def scheme.keygen
+def wipe.WipeStack.Insts.CoreOpsDropDrop.drop
+  (self : wipe.WipeStack) : Result wipe.WipeStack := do
+  wipe.wipe_stack
+  ok self
+
+/-- [libxmss::scheme::make_key]:
+    Source: 'crates/xmss/src/scheme.rs', lines 130:0-137:1 -/
+def scheme.make_key
   (seed : Array Std.U8 32#usize) (b : Std.U32) :
   Result (Option ((Array Std.U8 40#usize) × scheme.SecretKey))
   := do
@@ -3673,8 +3680,17 @@ def scheme.keygen
     let p1 ← scheme.assemble seed b p prf kept
     ok (some p1)
 
+/-- [libxmss::scheme::keygen]:
+    Source: 'crates/xmss/src/scheme.rs', lines 124:0-127:1
+    Visibility: public -/
+def scheme.keygen
+  (seed : Array Std.U8 32#usize) (b : Std.U32) :
+  Result (Option ((Array Std.U8 40#usize) × scheme.SecretKey))
+  := do
+  scheme.make_key seed b
+
 /-- [libxmss::scheme::path]: loop 0:
-    Source: 'crates/xmss/src/scheme.rs', lines 139:4-145:5 -/
+    Source: 'crates/xmss/src/scheme.rs', lines 146:4-152:5 -/
 @[rust_loop]
 def scheme.path_loop0
   (a : Array Std.U8 20#usize) (e : Std.U32) (c : Std.U32) (first : Std.U32)
@@ -3711,7 +3727,7 @@ def scheme.path_loop0
 partial_fixpoint
 
 /-- [libxmss::scheme::path]: loop 1:
-    Source: 'crates/xmss/src/scheme.rs', lines 146:4-151:5 -/
+    Source: 'crates/xmss/src/scheme.rs', lines 153:4-158:5 -/
 @[rust_loop]
 def scheme.path_loop1
   (v : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize))) (e : Std.U32)
@@ -3747,7 +3763,7 @@ def scheme.path_loop1
 partial_fixpoint
 
 /-- [libxmss::scheme::path]:
-    Source: 'crates/xmss/src/scheme.rs', lines 133:0-153:1 -/
+    Source: 'crates/xmss/src/scheme.rs', lines 140:0-160:1 -/
 def scheme.path
   (key : scheme.SecretKey) (e : Std.U32) :
   Result (Array Std.U8 640#usize)
@@ -3949,10 +3965,9 @@ def wots.open
   let values ← wots.wots_secrets p seed e
   wots.open_loop p e x values 0#usize
 
-/-- [libxmss::scheme::sign]:
-    Source: 'crates/xmss/src/scheme.rs', lines 159:0-182:1
-    Visibility: public -/
-def scheme.sign
+/-- [libxmss::scheme::signature]:
+    Source: 'crates/xmss/src/scheme.rs', lines 172:0-195:1 -/
+def scheme.signature
   (key : scheme.SecretKey) (e : Std.U32) (m : Array Std.U8 40#usize) :
   Result (Option (Array Std.U8 2264#usize))
   := do
@@ -4016,6 +4031,15 @@ def scheme.sign
       let s22 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s20 s21
       let out4 := index_mut_back3 s22
       ok (some out4)
+
+/-- [libxmss::scheme::sign]:
+    Source: 'crates/xmss/src/scheme.rs', lines 166:0-169:1
+    Visibility: public -/
+def scheme.sign
+  (key : scheme.SecretKey) (e : Std.U32) (m : Array Std.U8 40#usize) :
+  Result (Option (Array Std.U8 2264#usize))
+  := do
+  scheme.signature key e m
 
 /-- [libxmss::wots::leaf_from_values]: loop 0:
     Source: 'crates/xmss/src/wots.rs', lines 94:4-98:5
@@ -4111,7 +4135,7 @@ def tree.climb
   tree.climb_loop p path leaf e 0#u32
 
 /-- [libxmss::scheme::verify]:
-    Source: 'crates/xmss/src/scheme.rs', lines 186:0-207:1
+    Source: 'crates/xmss/src/scheme.rs', lines 199:0-220:1
     Visibility: public -/
 def scheme.verify
   («public» : Slice Std.U8) (m : Slice Std.U8) (signature : Slice Std.U8) :
@@ -4175,7 +4199,7 @@ def scheme.verify
           core.array.equality.PartialEqArray.eq core.cmp.PartialEqU8 a root
 
 /-- [libxmss::signer::verify]:
-    Source: 'crates/xmss/src/signer.rs', lines 14:0-19:1
+    Source: 'crates/xmss/src/signer.rs', lines 15:0-20:1
     Visibility: public -/
 def signer.verify
   («public» : Slice Std.U8) (m : Slice Std.U8) (signature : Slice Std.U8) :
@@ -4191,7 +4215,7 @@ def signer.verify
     Array.index_usize a 0#usize
 
 /-- [libxmss::signer::append]: loop 0:
-    Source: 'crates/xmss/src/signer.rs', lines 41:4-44:5 -/
+    Source: 'crates/xmss/src/signer.rs', lines 42:4-45:5 -/
 @[rust_loop]
 def signer.append_loop
   (out : alloc.vec.Vec Bool) (valid : Array Bool 8#usize) (count : Std.Usize)
@@ -4208,7 +4232,7 @@ def signer.append_loop
 partial_fixpoint
 
 /-- [libxmss::signer::append]:
-    Source: 'crates/xmss/src/signer.rs', lines 39:0-45:1 -/
+    Source: 'crates/xmss/src/signer.rs', lines 40:0-46:1 -/
 @[reducible]
 def signer.append
   (out : alloc.vec.Vec Bool) (valid : Array Bool 8#usize) (count : Std.Usize) :
@@ -4217,7 +4241,7 @@ def signer.append
   signer.append_loop out valid count 0#usize
 
 /-- [libxmss::signer::verify_batch]: loop 0:
-    Source: 'crates/xmss/src/signer.rs', lines 27:4-35:5
+    Source: 'crates/xmss/src/signer.rs', lines 28:4-36:5
     Visibility: public -/
 @[rust_loop]
 def signer.verify_batch_loop
@@ -4244,7 +4268,7 @@ def signer.verify_batch_loop
 partial_fixpoint
 
 /-- [libxmss::signer::verify_batch]:
-    Source: 'crates/xmss/src/signer.rs', lines 22:0-37:1
+    Source: 'crates/xmss/src/signer.rs', lines 23:0-38:1
     Visibility: public -/
 def signer.verify_batch
   (claims : Slice lanes.Claim) : Result (alloc.vec.Vec Bool) := do
@@ -4253,7 +4277,7 @@ def signer.verify_batch
   signer.verify_batch_loop claims engine width (alloc.vec.Vec.new Bool) 0#usize
 
 /-- [libxmss::wipe::{impl core::ops::drop::Drop for libxmss::signer::Keygen}::drop]:
-    Source: 'crates/xmss/src/wipe.rs', lines 27:4-30:5
+    Source: 'crates/xmss/src/wipe.rs', lines 52:4-55:5
     Visibility: public -/
 def signer.Keygen.Insts.CoreOpsDropDrop.drop
   (self : signer.Keygen) : Result signer.Keygen := do
@@ -4262,7 +4286,7 @@ def signer.Keygen.Insts.CoreOpsDropDrop.drop
   ok { self with seed := a, prf := a1 }
 
 /-- [libxmss::signer::root]:
-    Source: 'crates/xmss/src/signer.rs', lines 133:0-137:1 -/
+    Source: 'crates/xmss/src/signer.rs', lines 151:0-155:1 -/
 def signer.root
   (engine : dispatch.Engine) (p : Array Std.U8 20#usize)
   (seed : Array Std.U8 32#usize) (height : Std.U32) (j : Std.U32) :
@@ -4276,10 +4300,9 @@ def signer.root
   let a2 ← Array.index_usize tree i1
   lanes.hash_of a2
 
-/-- [libxmss::signer::{libxmss::signer::Keygen}::new]:
-    Source: 'crates/xmss/src/signer.rs', lines 64:4-79:5
-    Visibility: public -/
-def signer.Keygen.new
+/-- [libxmss::signer::{libxmss::signer::Keygen}::start]:
+    Source: 'crates/xmss/src/signer.rs', lines 72:4-87:5 -/
+def signer.Keygen.start
   (seed : Array Std.U8 32#usize) (b : Std.U32)
   (nodes : alloc.vec.Vec (Array Std.U8 20#usize)) :
   Result (Option signer.Keygen)
@@ -4310,15 +4333,25 @@ def signer.Keygen.new
         then ok none
         else ok (some { seed, b, p, prf, nodes })
 
+/-- [libxmss::signer::{libxmss::signer::Keygen}::new]:
+    Source: 'crates/xmss/src/signer.rs', lines 66:4-69:5
+    Visibility: public -/
+def signer.Keygen.new
+  (seed : Array Std.U8 32#usize) (b : Std.U32)
+  (nodes : alloc.vec.Vec (Array Std.U8 20#usize)) :
+  Result (Option signer.Keygen)
+  := do
+  signer.Keygen.start seed b nodes
+
 /-- [libxmss::signer::{libxmss::signer::Keygen}::nodes]:
-    Source: 'crates/xmss/src/signer.rs', lines 82:4-84:5
+    Source: 'crates/xmss/src/signer.rs', lines 90:4-92:5
     Visibility: public -/
 def signer.Keygen.impl.nodes
   (self : signer.Keygen) : Result (Slice (Array Std.U8 20#usize)) := do
   ok (alloc.vec.Vec.deref self.nodes)
 
 /-- [libxmss::signer::{libxmss::signer::Keygen}::left]:
-    Source: 'crates/xmss/src/signer.rs', lines 87:4-89:5
+    Source: 'crates/xmss/src/signer.rs', lines 95:4-97:5
     Visibility: public -/
 def signer.Keygen.left (self : signer.Keygen) : Result Std.Usize := do
   let i ← scheme.cached self.b
@@ -4328,7 +4361,7 @@ def signer.Keygen.left (self : signer.Keygen) : Result Std.Usize := do
   i2 - i3
 
 /-- [libxmss::signer::{libxmss::signer::Keygen}::advance]: loop 0:
-    Source: 'crates/xmss/src/signer.rs', lines 100:12-104:13
+    Source: 'crates/xmss/src/signer.rs', lines 109:12-113:13
     Visibility: public -/
 @[rust_loop]
 def signer.Keygen.advance_loop0
@@ -4347,7 +4380,7 @@ def signer.Keygen.advance_loop0
 partial_fixpoint
 
 /-- [libxmss::signer::{libxmss::signer::Keygen}::advance]: loop 1:
-    Source: 'crates/xmss/src/signer.rs', lines 109:12-112:13
+    Source: 'crates/xmss/src/signer.rs', lines 118:12-121:13
     Visibility: public -/
 @[rust_loop]
 def signer.Keygen.advance_loop1
@@ -4368,7 +4401,7 @@ def signer.Keygen.advance_loop1
 partial_fixpoint
 
 /-- [libxmss::signer::{libxmss::signer::Keygen}::advance]:
-    Source: 'crates/xmss/src/signer.rs', lines 92:4-114:5
+    Source: 'crates/xmss/src/signer.rs', lines 100:4-123:5
     Visibility: public -/
 def signer.Keygen.advance
   (self : signer.Keygen) (count : Std.Usize) (threads : Std.Usize) :
@@ -4397,7 +4430,7 @@ def signer.Keygen.advance
     ok { self with nodes := v }
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::new]:
-    Source: 'crates/xmss/src/signer.rs', lines 167:4-176:5
+    Source: 'crates/xmss/src/signer.rs', lines 185:4-194:5
     Visibility: public -/
 def signer.Signer.new
   (key : scheme.SecretKey) (next_leaf : Std.U64) : Result signer.Signer := do
@@ -4414,47 +4447,56 @@ def signer.Signer.new
       threads := 1#usize
     }
 
+/-- [libxmss::signer::{libxmss::signer::Keygen}::signer]:
+    Source: 'crates/xmss/src/signer.rs', lines 137:4-146:5 -/
+def signer.Keygen.signer
+  (self : signer.Keygen) (next_leaf : Std.U64) :
+  Result ((Option ((Array Std.U8 40#usize) × signer.Signer)) × signer.Keygen)
+  := do
+  let i ← signer.Keygen.left self
+  if i > 0#usize
+  then ok (none, self)
+  else
+    let (nodes, v) :=
+      core.mem.replace self.nodes (alloc.vec.Vec.new (Array Std.U8 20#usize))
+    let («public», key) ←
+      scheme.assemble self.seed self.b self.p self.prf nodes
+    let s ← signer.Signer.new key next_leaf
+    ok (some («public», s), { self with nodes := v })
+
 /-- [libxmss::signer::{libxmss::signer::Keygen}::finish]:
-    Source: 'crates/xmss/src/signer.rs', lines 120:4-129:5
+    Source: 'crates/xmss/src/signer.rs', lines 131:4-134:5
     Visibility: public -/
 def signer.Keygen.finish
   (self : signer.Keygen) (next_leaf : Std.U64) :
   Result (Option ((Array Std.U8 40#usize) × signer.Signer))
   := do
-  let i ← signer.Keygen.left self
-  if i > 0#usize
-  then ok none
-  else
-    let (nodes, _) :=
-      core.mem.replace self.nodes (alloc.vec.Vec.new (Array Std.U8 20#usize))
-    let («public», key) ←
-      scheme.assemble self.seed self.b self.p self.prf nodes
-    let s ← signer.Signer.new key next_leaf
-    ok (some («public», s))
+  let (o, _) ← signer.Keygen.signer self next_leaf
+  ok o
 
 /-- [libxmss::signer::{impl core::clone::Clone for libxmss::signer::Refused}::clone]:
-    Source: 'crates/xmss/src/signer.rs', lines 140:9-140:14
+    Source: 'crates/xmss/src/signer.rs', lines 158:9-158:14
     Visibility: public -/
 def signer.Refused.Insts.CoreCloneClone.clone
   (self : signer.Refused) : Result signer.Refused := do
   ok self
 
 /-- Trait implementation: [libxmss::signer::{impl core::clone::Clone for libxmss::signer::Refused}]
-    Source: 'crates/xmss/src/signer.rs', lines 140:9-140:14 -/
+    Source: 'crates/xmss/src/signer.rs', lines 158:9-158:14 -/
 @[reducible]
 def signer.Refused.Insts.CoreCloneClone : core.clone.Clone signer.Refused := {
   clone := signer.Refused.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [libxmss::signer::{impl core::marker::Copy for libxmss::signer::Refused}]
-    Source: 'crates/xmss/src/signer.rs', lines 140:16-140:20 -/
+    Source: 'crates/xmss/src/signer.rs', lines 158:16-158:20 -/
 @[reducible]
 def signer.Refused.Insts.CoreMarkerCopy : core.marker.Copy signer.Refused := {
   cloneInst := signer.Refused.Insts.CoreCloneClone
 }
 
 /-- [libxmss::signer::{impl core::fmt::Debug for libxmss::signer::Refused}::fmt]:
-    Source: 'crates/xmss/src/signer.rs', lines 140:22-140:27
+    Source: 'crates/xmss/src/signer.rs', lines 158:22-158:27
     Visibility: public -/
 def signer.Refused.Insts.CoreFmtDebug.fmt
   (self : signer.Refused) (f : core.fmt.Formatter) :
@@ -4468,14 +4510,14 @@ def signer.Refused.Insts.CoreFmtDebug.fmt
     core.fmt.Formatter.write_str f (toStr "NoRandomizer")
 
 /-- Trait implementation: [libxmss::signer::{impl core::fmt::Debug for libxmss::signer::Refused}]
-    Source: 'crates/xmss/src/signer.rs', lines 140:22-140:27 -/
+    Source: 'crates/xmss/src/signer.rs', lines 158:22-158:27 -/
 @[reducible]
 def signer.Refused.Insts.CoreFmtDebug : core.fmt.Debug signer.Refused := {
   fmt := signer.Refused.Insts.CoreFmtDebug.fmt
 }
 
 /-- [libxmss::signer::{impl core::cmp::PartialEq<libxmss::signer::Refused> for libxmss::signer::Refused}::eq]:
-    Source: 'crates/xmss/src/signer.rs', lines 140:29-140:38
+    Source: 'crates/xmss/src/signer.rs', lines 158:29-158:38
     Visibility: public -/
 def signer.Refused.Insts.CoreCmpPartialEqRefused.eq
   (self : signer.Refused) (other : signer.Refused) : Result Bool := do
@@ -4484,7 +4526,7 @@ def signer.Refused.Insts.CoreCmpPartialEqRefused.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [libxmss::signer::{impl core::cmp::PartialEq<libxmss::signer::Refused> for libxmss::signer::Refused}]
-    Source: 'crates/xmss/src/signer.rs', lines 140:29-140:38 -/
+    Source: 'crates/xmss/src/signer.rs', lines 158:29-158:38 -/
 @[reducible]
 impl_def signer.Refused.Insts.CoreCmpPartialEqRefused : core.cmp.PartialEq
   signer.Refused signer.Refused := {
@@ -4494,34 +4536,34 @@ impl_def signer.Refused.Insts.CoreCmpPartialEqRefused : core.cmp.PartialEq
 }
 
 /-- Trait implementation: [libxmss::signer::{impl core::marker::StructuralPartialEq for libxmss::signer::Refused}]
-    Source: 'crates/xmss/src/signer.rs', lines 140:29-140:38 -/
+    Source: 'crates/xmss/src/signer.rs', lines 158:29-158:38 -/
 @[reducible]
 def signer.Refused.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq signer.Refused := {
 }
 
 /-- Trait implementation: [libxmss::signer::{impl core::cmp::Eq for libxmss::signer::Refused}]
-    Source: 'crates/xmss/src/signer.rs', lines 140:40-140:42 -/
+    Source: 'crates/xmss/src/signer.rs', lines 158:40-158:42 -/
 @[reducible]
 def signer.Refused.Insts.CoreCmpEq : core.cmp.Eq signer.Refused := {
   partialEqInst := signer.Refused.Insts.CoreCmpPartialEqRefused
 }
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::with_threads]:
-    Source: 'crates/xmss/src/signer.rs', lines 179:4-182:5
+    Source: 'crates/xmss/src/signer.rs', lines 197:4-200:5
     Visibility: public -/
 def signer.Signer.with_threads
   (self : signer.Signer) (threads : Std.Usize) : Result signer.Signer := do
   ok { self with threads }
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::next_leaf]:
-    Source: 'crates/xmss/src/signer.rs', lines 185:4-187:5
+    Source: 'crates/xmss/src/signer.rs', lines 203:4-205:5
     Visibility: public -/
 def signer.Signer.next_leaf (self : signer.Signer) : Result Std.U64 := do
   ok self.next
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::fill]:
-    Source: 'crates/xmss/src/signer.rs', lines 197:4-210:5 -/
+    Source: 'crates/xmss/src/signer.rs', lines 217:4-230:5 -/
 def signer.Signer.fill
   (self : signer.Signer) (e : Std.U32) : Result signer.Signer := do
   let height ← scheme.cached self.key.b
@@ -4540,7 +4582,7 @@ def signer.Signer.fill
     ok { self with tree := a, first := (some first) }
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::prepare]:
-    Source: 'crates/xmss/src/signer.rs', lines 191:4-195:5
+    Source: 'crates/xmss/src/signer.rs', lines 209:4-214:5
     Visibility: public -/
 def signer.Signer.prepare
   (self : signer.Signer) (e : Std.U32) : Result signer.Signer := do
@@ -4551,7 +4593,7 @@ def signer.Signer.prepare
   else ok self
 
 /-- [libxmss::signer::write_path]: loop 0:
-    Source: 'crates/xmss/src/signer.rs', lines 280:4-286:5 -/
+    Source: 'crates/xmss/src/signer.rs', lines 303:4-309:5 -/
 @[rust_loop]
 def signer.write_path_loop0
   (tree : Array (Array Std.U64 3#usize) 2048#usize) (e : Std.U32)
@@ -4590,7 +4632,7 @@ def signer.write_path_loop0
 partial_fixpoint
 
 /-- [libxmss::signer::write_path]: loop 1:
-    Source: 'crates/xmss/src/signer.rs', lines 287:4-292:5 -/
+    Source: 'crates/xmss/src/signer.rs', lines 310:4-315:5 -/
 @[rust_loop]
 def signer.write_path_loop1
   (v : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize))) (e : Std.U32)
@@ -4628,7 +4670,7 @@ def signer.write_path_loop1
 partial_fixpoint
 
 /-- [libxmss::signer::write_path]:
-    Source: 'crates/xmss/src/signer.rs', lines 276:0-293:1 -/
+    Source: 'crates/xmss/src/signer.rs', lines 299:0-316:1 -/
 def signer.write_path
   (key : scheme.SecretKey) (tree : Array (Array Std.U64 3#usize) 2048#usize)
   (e : Std.U32) (out : Array Std.U8 2264#usize) :
@@ -4642,7 +4684,7 @@ def signer.write_path
   signer.write_path_loop1 key.upper e out1 c «at» z
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::signature]:
-    Source: 'crates/xmss/src/signer.rs', lines 243:4-271:5 -/
+    Source: 'crates/xmss/src/signer.rs', lines 266:4-294:5 -/
 def signer.Signer.signature
   (self : signer.Signer) (e : Std.U32) (m : Array Std.U8 40#usize) :
   Result ((Option (Array Std.U8 2264#usize)) × signer.Signer)
@@ -4711,7 +4753,7 @@ def signer.Signer.signature
     ok (some out4, self1)
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::sign]:
-    Source: 'crates/xmss/src/signer.rs', lines 213:4-225:5
+    Source: 'crates/xmss/src/signer.rs', lines 233:4-246:5
     Visibility: public -/
 def signer.Signer.sign
   (self : signer.Signer) (e : Std.U32) (m : Array Std.U8 40#usize) :
@@ -4735,7 +4777,7 @@ def signer.Signer.sign
       | some signature => ok (core.result.Result.Ok signature, self1)
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::sign_again_at_used_leaf]:
-    Source: 'crates/xmss/src/signer.rs', lines 229:4-240:5
+    Source: 'crates/xmss/src/signer.rs', lines 250:4-262:5
     Visibility: public -/
 def signer.Signer.sign_again_at_used_leaf
   (self : signer.Signer) (e : Std.U32) (m : Array Std.U8 40#usize) :

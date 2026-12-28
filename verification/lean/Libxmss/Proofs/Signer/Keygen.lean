@@ -148,18 +148,17 @@ theorem Keygen.advance.spec (seed : Array Std.U8 32#usize) (b : Std.U32) (g : si
     have : level v = level g.nodes ++ level l := by simp [level, hv']
     rw [this, hv, hl, nodes_add, Nat.add_sub_cancel' (by omega)]
 
-/-- The key is the specification's, however its generation was cut into steps. -/
-theorem Keygen.finish.spec (seed : Array Std.U8 32#usize) (b : Std.U32) (g : signer.Keygen)
+theorem Keygen.signer.spec (seed : Array Std.U8 32#usize) (b : Std.U32) (g : signer.Keygen)
     (hg : KeygenHolds g seed b) (next : Std.U64) :
-    signer.Keygen.finish g next ⦃ o =>
+    signer.Keygen.signer g next ⦃ r =>
       if g.nodes.val.length = 2 ^ (b.val - min 10 b.val) then
-        ∃ pk s, o = some (pk, s) ∧ Valid s.key ∧ s.next = next ∧ s.first = none ∧
+        ∃ pk s, r.1 = some (pk, s) ∧ Valid s.key ∧ s.next = next ∧ s.first = none ∧
           s.threads.val = 1 ∧ s.engine = dispatch.detected ∧ ∃ h : b.val < Spec.H + 1,
           (bytes pk.val, secretKey s.key) = run (Spec.keygen (bytes seed.val) ⟨b.val, h⟩)
-      else o = none ⦄ := by
+      else r.1 = none ⦄ := by
   have hb := hg.b_le
   have hcount := hg.count
-  rw [signer.Keygen.finish]
+  rw [signer.Keygen.signer]
   refine WP.spec_bind (Keygen.left.spec hg) fun left hleft ↦ ?_
   by_cases hn : g.nodes.val.length = 2 ^ (b.val - min 10 b.val)
   swap
@@ -175,5 +174,19 @@ theorem Keygen.finish.spec (seed : Array Std.U8 32#usize) (b : Std.U32) (g : sig
   simp only [signer.Signer.new, dispatch.Engine.detect, bind_ok]
   refine (WP.spec_ok _).2 ?_
   exact ⟨pk, _, rfl, hkey, rfl, rfl, rfl, rfl, by simp [Spec.H]; omega, hrun⟩
+
+/-- The key is the specification's, however its generation was cut into steps. -/
+theorem Keygen.finish.spec (seed : Array Std.U8 32#usize) (b : Std.U32) (g : signer.Keygen)
+    (hg : KeygenHolds g seed b) (next : Std.U64) :
+    signer.Keygen.finish g next ⦃ o =>
+      if g.nodes.val.length = 2 ^ (b.val - min 10 b.val) then
+        ∃ pk s, o = some (pk, s) ∧ Valid s.key ∧ s.next = next ∧ s.first = none ∧
+          s.threads.val = 1 ∧ s.engine = dispatch.detected ∧ ∃ h : b.val < Spec.H + 1,
+          (bytes pk.val, secretKey s.key) = run (Spec.keygen (bytes seed.val) ⟨b.val, h⟩)
+      else o = none ⦄ := by
+  rw [signer.Keygen.finish]
+  refine WP.spec_bind (Keygen.signer.spec seed b g hg next) ?_
+  rintro ⟨o, _⟩ h
+  exact (WP.spec_ok _).2 h
 
 end libxmss.Proofs

@@ -28,7 +28,7 @@ check-model` fails if it is not what the Rust gives.
   does not have `vprolq`, nor the instructions that only move lanes (set, extract, cast).
 - **`Engine::detect`** returns some engine. The theorems hold for each engine, so they assume nothing
   about which. That the CPU has its instructions is a matter of `dispatch.rs`, which is small.
-- **`wipe`** returns zeros. No theorem depends on it.
+- **`wipe`** returns zeros, and **`wipe_stack`** does nothing. No theorem depends on them.
 - **`parallel::search` and `parallel::roots`** have no definition. See below.
 
 ## Assumed by a theorem
@@ -46,7 +46,7 @@ The library denies it except in these places, none of which a theorem covers:
   through a pointer.
 - `dispatch.rs`: calls to functions compiled for instructions that the CPU must have. Only `detect`
   and `available`, which ask the CPU, make such an engine.
-- `wipe.rs`: the volatile write that zeroes a secret.
+- `wipe.rs`: the volatile writes that zero a secret, and the stack that an operation used.
 
 Miri runs the scalar, AVX2 and AVX-512 engines and finds no undefined behaviour. It lacks one of the
 Arm intrinsics, so it does not run the Arm one.
