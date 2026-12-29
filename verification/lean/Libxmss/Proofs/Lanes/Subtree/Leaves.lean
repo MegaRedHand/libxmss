@@ -30,8 +30,10 @@ theorem two_chains_loop.spec (n : ℕ) (e : S) (p : Array S 3#usize) (chain_a ch
     rw [lanes.two_chains_loop, ite_eq_left (by scalar_tac)]
     refine WP.spec_bind (swap.spec j) fun i hi ↦ ?_
     refine WP.spec_bind (K.splat i) fun t ht ↦ ?_
-    refine WP.spec_bind (chain_step.spec K p a e chain_a t) fun a1 ha1 ↦ ?_
-    refine WP.spec_bind (chain_step.spec K p b e chain_b t) fun b1 hb1 ↦ ?_
+    refine WP.spec_bind (chain_hash.spec K p a e chain_a t) fun sa hsa ↦ ?_
+    refine WP.spec_bind (WP.spec_mono (hash_of_many.spec K sa) hsa) fun a1 ha1 ↦ ?_
+    refine WP.spec_bind (chain_hash.spec K p b e chain_b t) fun sb hsb ↦ ?_
+    refine WP.spec_bind (WP.spec_mono (hash_of_many.spec K sb) hsb) fun b1 hb1 ↦ ?_
     refine WP.spec_bind (UScalar.add_spec (by scalar_tac)) fun j1 hj1 ↦ ?_
     have hj1 : j1.val = j.val + 1 := by simpa using hj1
     refine WP.spec_mono (ih a1 b1 j1 (by omega)) fun r hr k hk P e' he hp hle ↦ ?_

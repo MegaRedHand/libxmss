@@ -21,6 +21,7 @@ NEON with SHA3, AVX2 and AVX-512. The theorems are in `verification/lean/Libxmss
 | `scheme::{keygen, sign, verify}` | `keygen.spec`, `sign.spec`, `verify.spec`, `signAll.spec`, `signAll.deterministic` |
 | `signer::verify`, `verify_batch` | `signer.verify.spec`, `signer.verify_batch.spec` |
 | `signer::Keygen` | `Keygen.start.spec`, `new.spec`, `resume.spec`, `advance.spec`, `finish.spec`: stopped and resumed anywhere, it makes the specification's key. `Keygen.restart`: a key made again from its stored nodes and `next_leaf` goes on signing, with G6 over both runs |
+| `signer::Keygen::finish_registered` | `Keygen.finish_registered.spec`: the signer of the specification's key, if all its nodes are there and the public key is its own, and none otherwise. `finish_registered.any`: from any nodes that `Keygen::new` took, also wrong ones, it returns, and a signer that it gives signs under the registered public key. `Keygen.finish.any`: `finish` returns too |
 | `signer::Signer` | `signerAll.spec`: any sequence of calls gives the specification's signatures. `signerAll.once` and `restart`: G6. `signerAll.deterministic`: G4. `signerAll.correct`: `signer::verify` accepts them all |
 | `vrf::verify`, `verify_batch` | `Vrf.verify.spec`, `Vrf.verify_batch.spec`: for any bytes and every 64-bit slot |
 | `vrf::Keygen` | `Vrf.Keygen.makes_key`: from any seed and range of slots, any steps that make all the nodes, on any numbers of threads and with a restart after any of them, give the key |

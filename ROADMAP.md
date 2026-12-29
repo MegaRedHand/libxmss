@@ -14,7 +14,7 @@ path is proven in Lean to return exactly what the
 ## Now, next
 
 - **Done:** phases 1 to 5, and 7 ([results](#phase-gates)).
-- **Now:** X-072. The rest of phase 6 needs this repository to be public.
+- **Now:** nothing. X-051 and X-068, the rest of phase 6, need this repository to be public.
 - **X-068:** done on a local branch of `orb-devnet-1`: same keys, signatures and key files as leanVM, and
   its tests pass. It cannot be pushed while this repository is private. `pq-devnet-5` first needs leanVM
   0.26. A signer keeps 48 KiB for each key, which may be too much for thousands of validators.
@@ -110,7 +110,6 @@ IDs are never reused. A finished task moves to the changelog.
 |---|---|---|---|
 | X-068 | ethlambda's PQ branches run libxmss | Their tests pass, on a branch that anyone can build | X-051 |
 | X-051 | Switch CI on when the repository goes public | All jobs pass on `main`; `main` is protected | |
-| X-072 | Win back the 2% that Arm's key generation lost to X-071 | A leaf on an M3 Pro takes no longer than before it, and nothing else gets slower | |
 
 ## Not planned
 

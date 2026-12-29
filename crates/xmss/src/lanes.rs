@@ -6,7 +6,7 @@
 use crate::hash::{
     CHAIN, FRAME, Hash, MESSAGE_LEN, Message, N, Seed, TREE, WOTS_PK, WOTS_PRF, hash_at,
 };
-use crate::kernels::{Lane, permute, permute_first};
+use crate::kernels::{Lane, permute, permute_first, permute_first_of_many};
 use crate::scheme::{PUBLIC_KEY_LEN, SIGNATURE_LEN};
 use crate::wots::{Digits, V, VALUES_LEN};
 
@@ -67,6 +67,13 @@ fn prefix<S: Lane>(p: &Value<S>, kind: u8, keypair: S, word2: u32, word3: S) -> 
 #[inline(always)]
 fn hash<S: Lane>(a: &[S; 25]) -> Value<S> {
     let [x, y, z, _, _] = permute_first(a);
+    [x, y, low_half(z)]
+}
+
+/// [`hash`] for hashes that do not wait for each other.
+#[inline(always)]
+fn hash_of_many<S: Lane>(a: &[S; 25]) -> Value<S> {
+    let [x, y, z, _, _] = permute_first_of_many(a);
     [x, y, low_half(z)]
 }
 
@@ -144,9 +151,9 @@ fn consecutive<S: Lane>(first: u32) -> S {
     S::load(&x, 0)
 }
 
-/// A step of a chain: `Th(P, ADRS(CHAIN, e, i, j), v)`.
+/// The state that a step of a chain hashes: `Th(P, ADRS(CHAIN, e, i, j), v)`.
 #[inline(always)]
-fn chain_step<S: Lane>(p: &Value<S>, e: S, i: S, j: S, v: &Value<S>) -> Value<S> {
+fn chain_block<S: Lane>(p: &Value<S>, e: S, i: S, j: S, v: &Value<S>) -> [S; 25] {
     let zero = S::splat(0);
     let mut a = [zero; 25];
     a[0] = p[0];
@@ -158,7 +165,13 @@ fn chain_step<S: Lane>(p: &Value<S>, e: S, i: S, j: S, v: &Value<S>) -> Value<S>
     a[6] = S::xor(S::shr(v[0], 48), S::shl(v[1], 16));
     a[7] = S::xor3(S::shr(v[1], 48), S::shl(v[2], 16), S::splat(1 << 48));
     a[16] = S::splat(LAST);
-    hash(&a)
+    a
+}
+
+/// A step of a chain.
+#[inline(always)]
+fn chain_step<S: Lane>(p: &Value<S>, e: S, i: S, j: S, v: &Value<S>) -> Value<S> {
+    hash(&chain_block(p, e, i, j, v))
 }
 
 /// Bytes `at..at + 8` of `x`, little-endian.
@@ -241,8 +254,8 @@ fn two_chains<S: Lane>(
     let mut j = 0u32;
     while j < 3 {
         let position = S::splat(swap(j));
-        a = chain_step(&p, e, chain_a, position, &a);
-        b = chain_step(&p, e, chain_b, position, &b);
+        a = hash_of_many(&chain_block(&p, e, chain_a, position, &a));
+        b = hash_of_many(&chain_block(&p, e, chain_b, position, &b));
         j += 1;
     }
     (a, b)

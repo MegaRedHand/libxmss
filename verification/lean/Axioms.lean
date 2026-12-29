@@ -23,6 +23,11 @@ open libxmss.Proofs
 #print axioms Keygen.finish.spec
 #print axioms Keygen.makes_signer
 #print axioms Keygen.restart
+#print axioms Keygen.finish_registered.spec
+-- With any nodes that `Keygen::new` accepts, also wrong ones.
+#print axioms Keygen.new.ok
+#print axioms Keygen.finish.any
+#print axioms Keygen.finish_registered.any
 #print axioms Signer.new.spec
 #print axioms Signer.prepare.spec
 #print axioms Signer.with_threads.spec

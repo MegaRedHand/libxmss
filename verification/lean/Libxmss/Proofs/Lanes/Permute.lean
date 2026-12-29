@@ -373,6 +373,92 @@ theorem rounds.spec (a : Array S 25#usize) (count : Std.Usize) (n : ℕ) (h : 2 
   refine WP.spec_bind (parities.spec K a) fun c hc ↦ ?_
   simpa using rounds_loop.spec K n count hcount a a c 0#usize (by simpa using h) hc
 
+set_option maxRecDepth 4096 in
+/-- So is the round for a CPU whose registers hold a state. -/
+theorem round_in_registers.spec (a : Array S 25#usize) (rc : Std.U64) :
+    kernels.round_in_registers L a rc
+      ⦃ r => ∀ k < K.width, K.state r k = Keccak.round (K.state a k) (word rc) ⦄ := by
+  obtain ⟨l, hl, rfl⟩ := exists_make a
+  match l, hl with
+  | [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19,
+      a20, a21, a22, a23, a24], hl =>
+    simp only [kernels.round_in_registers, bind_ok, WP.spec_ok, K.splat_ok, K.xor_ok, K.xor3_ok,
+      K.xor_rotated_ok, K.chi_ok, List.getD_cons_zero, List.getD_cons_succ,
+      index_make (m := 25#usize) _ _ 0#usize 0 rfl (by decide),
+      index_make (m := 25#usize) _ _ 1#usize 1 rfl (by decide),
+      index_make (m := 25#usize) _ _ 2#usize 2 rfl (by decide),
+      index_make (m := 25#usize) _ _ 3#usize 3 rfl (by decide),
+      index_make (m := 25#usize) _ _ 4#usize 4 rfl (by decide),
+      index_make (m := 25#usize) _ _ 5#usize 5 rfl (by decide),
+      index_make (m := 25#usize) _ _ 6#usize 6 rfl (by decide),
+      index_make (m := 25#usize) _ _ 7#usize 7 rfl (by decide),
+      index_make (m := 25#usize) _ _ 8#usize 8 rfl (by decide),
+      index_make (m := 25#usize) _ _ 9#usize 9 rfl (by decide),
+      index_make (m := 25#usize) _ _ 10#usize 10 rfl (by decide),
+      index_make (m := 25#usize) _ _ 11#usize 11 rfl (by decide),
+      index_make (m := 25#usize) _ _ 12#usize 12 rfl (by decide),
+      index_make (m := 25#usize) _ _ 13#usize 13 rfl (by decide),
+      index_make (m := 25#usize) _ _ 14#usize 14 rfl (by decide),
+      index_make (m := 25#usize) _ _ 15#usize 15 rfl (by decide),
+      index_make (m := 25#usize) _ _ 16#usize 16 rfl (by decide),
+      index_make (m := 25#usize) _ _ 17#usize 17 rfl (by decide),
+      index_make (m := 25#usize) _ _ 18#usize 18 rfl (by decide),
+      index_make (m := 25#usize) _ _ 19#usize 19 rfl (by decide),
+      index_make (m := 25#usize) _ _ 20#usize 20 rfl (by decide),
+      index_make (m := 25#usize) _ _ 21#usize 21 rfl (by decide),
+      index_make (m := 25#usize) _ _ 22#usize 22 rfl (by decide),
+      index_make (m := 25#usize) _ _ 23#usize 23 rfl (by decide),
+      index_make (m := 25#usize) _ _ 24#usize 24 rfl (by decide),
+      K.xor_rotate_ok rotation1, K.xor_rotate_ok rotation2, K.xor_rotate_ok rotation3,
+      K.xor_rotate_ok rotation6, K.xor_rotate_ok rotation8, K.xor_rotate_ok rotation10,
+      K.xor_rotate_ok rotation14, K.xor_rotate_ok rotation15, K.xor_rotate_ok rotation18,
+      K.xor_rotate_ok rotation20, K.xor_rotate_ok rotation21, K.xor_rotate_ok rotation25,
+      K.xor_rotate_ok rotation27, K.xor_rotate_ok rotation28, K.xor_rotate_ok rotation36,
+      K.xor_rotate_ok rotation39, K.xor_rotate_ok rotation41, K.xor_rotate_ok rotation43,
+      K.xor_rotate_ok rotation44, K.xor_rotate_ok rotation45, K.xor_rotate_ok rotation55,
+      K.xor_rotate_ok rotation56, K.xor_rotate_ok rotation61, K.xor_rotate_ok rotation62]
+    intro k hk
+    simp only [K.state_make, round_eq, linear_lanes, chi_lanes, K.lane_splat hk, K.lane_xor hk,
+      K.lane_xor3 hk, K.lane_xor_rotated hk, K.lane_chi hk, rot_zero, UInt64.xor_assoc,
+      K.lane_xor_rotate rotation1 hk, K.lane_xor_rotate rotation2 hk,
+      K.lane_xor_rotate rotation3 hk, K.lane_xor_rotate rotation6 hk,
+      K.lane_xor_rotate rotation8 hk, K.lane_xor_rotate rotation10 hk,
+      K.lane_xor_rotate rotation14 hk, K.lane_xor_rotate rotation15 hk,
+      K.lane_xor_rotate rotation18 hk, K.lane_xor_rotate rotation20 hk,
+      K.lane_xor_rotate rotation21 hk, K.lane_xor_rotate rotation25 hk,
+      K.lane_xor_rotate rotation27 hk, K.lane_xor_rotate rotation28 hk,
+      K.lane_xor_rotate rotation36 hk, K.lane_xor_rotate rotation39 hk,
+      K.lane_xor_rotate rotation41 hk, K.lane_xor_rotate rotation43 hk,
+      K.lane_xor_rotate rotation44 hk, K.lane_xor_rotate rotation45 hk,
+      K.lane_xor_rotate rotation55 hk, K.lane_xor_rotate rotation56 hk,
+      K.lane_xor_rotate rotation61 hk, K.lane_xor_rotate rotation62 hk]
+
+/-- The rounds from `i` on, `n` of them. -/
+theorem rounds_in_registers_loop.spec (n : ℕ) (count : Std.Usize) (hcount : count.val ≤ 24)
+    (a : Array S 25#usize) (i : Std.Usize) (h : i.val + n = count.val) :
+    kernels.rounds_in_registers_loop L count a i ⦃ r => ∀ k < K.width,
+      K.state r k =
+        ((Keccak.keccakRC.take count.val).drop i.val).foldl Keccak.round (K.state a k) ⦄ := by
+  have hlen : (Keccak.keccakRC.take count.val).length = count.val := by
+    simp [Keccak.keccakRC]; omega
+  induction n generalizing a i with
+  | zero =>
+    have hi : ¬ i < count := by scalar_tac
+    rw [kernels.rounds_in_registers_loop, ite_eq_right hi, WP.spec_ok,
+      List.drop_eq_nil_of_le (by omega)]
+    exact fun _ _ ↦ rfl
+  | succ n ih =>
+    have hi : i < count := by scalar_tac
+    have hk : i.val < 24 := by omega
+    rw [kernels.rounds_in_registers_loop, ite_eq_left hi]
+    refine WP.spec_bind (Array.index_usize_spec keccak.RC i (by simpa using hk)) fun rc hrc ↦ ?_
+    refine WP.spec_bind (round_in_registers.spec K a rc) fun b hb ↦ ?_
+    refine WP.spec_bind (UScalar.add_spec (by scalar_tac)) fun j hj ↦ ?_
+    have hj : j.val = i.val + 1 := by simpa using hj
+    refine WP.spec_mono (ih b j (by omega)) fun r hr k hkw ↦ ?_
+    rw [hr k hkw, hb k hkw, hrc, RC_spec i.val hk, hj,
+      List.drop_eq_getElem_cons (i := i.val) (by omega), List.foldl_cons, List.getElem_take]
+
 /-- The permutation is the specification's Keccak-f[1600], in every lane. -/
 theorem permute.spec (a : Array S 25#usize) :
     kernels.permute L a ⦃ r => ∀ k < K.width, K.state r k = Keccak.keccakF1600 (K.state a k) ⦄ := by
@@ -390,26 +476,15 @@ theorem index_RC23 :
   simp [Array.index_usize]
 
 set_option maxRecDepth 4096 in
-/-- The first row of the permutation. -/
-theorem permute_first.spec (a : Array S 25#usize) :
-    kernels.permute_first L a ⦃ r => ∀ k < K.width, ∀ i < 5,
-      K.lane r.val[i]! k = Keccak.lane (Keccak.keccakF1600 (K.state a k)) i ⦄ := by
-  refine WP.spec_bind (rounds.spec K a 22#usize 11 rfl (by decide)) fun ⟨b, c⟩ hb ↦ ?_
-  simp only [index_RC22, bind_ok]
-  refine WP.spec_bind (kernels_round.spec K b b c _ fun k hk ↦ (hb k hk).2) fun ⟨c, d⟩ hd ↦ ?_
-  change Std.bind (Array.index_usize c _) _ ⦃ _ ⦄
-  have hc : ∀ k < K.width, K.Parities d c k := fun k hk ↦ (hd k hk).2
-  have hb : ∀ k < K.width, Keccak.round (K.state d k) (word (keccak.RC.val[23]'(by simp))) =
-      Keccak.keccakF1600 (K.state a k) := by
-    intro k hk
-    have e := (hd k hk).1
-    simp only at e
-    rw [e, (hb k hk).1, RC_spec 22 (by decide), RC_spec 23 (by decide)]
-    rfl
-  clear hd
+/-- The first row of the last round of `d`, whose columns have the parities `c`. -/
+theorem last_round.spec (d : Array S 25#usize) (c : Array S 5#usize)
+    (hc : ∀ k < K.width, K.Parities d c k) :
+    kernels.last_round L d c ⦃ r => ∀ k < K.width, ∀ i < 5, K.lane r.val[i]! k =
+      Keccak.lane (Keccak.round (K.state d k) (word (keccak.RC.val[23]'(by simp)))) i ⦄ := by
+  unfold kernels.last_round
   obtain ⟨rc, hrc⟩ : ∃ rc, rc = keccak.RC.val[23]'(by simp) := ⟨_, rfl⟩
   have index_rc := index_RC23
-  rw [← hrc] at hb index_rc
+  rw [← hrc] at index_rc ⊢
   obtain ⟨l, hl, rfl⟩ := exists_make d
   obtain ⟨n, hn, rfl⟩ := exists_make c
   match l, hl, n, hn with
@@ -439,7 +514,6 @@ theorem permute_first.spec (a : Array S 25#usize) :
     have h3 := hc k hk 3 (by decide)
     have h4 := hc k hk 4 (by decide)
     simp at h0 h1 h2 h3 h4
-    rw [← hb k hk]
     simp only [K.state_make, round_eq, linear_lanes, chi_lanes, rot_zero, Array.make_val]
     interval_cases i <;>
       simp [Keccak.lane, K.lane_splat hk, K.lane_xor hk, K.lane_xor_rotated hk,
@@ -448,5 +522,33 @@ theorem permute_first.spec (a : Array S 25#usize) :
       K.lane_xor_rotate rotation21 hk,
       K.lane_xor_rotate rotation43 hk,
       K.lane_xor_rotate rotation44 hk]
+
+/-- The first row of the permutation. -/
+theorem permute_first.spec (a : Array S 25#usize) :
+    kernels.permute_first L a ⦃ r => ∀ k < K.width, ∀ i < 5,
+      K.lane r.val[i]! k = Keccak.lane (Keccak.keccakF1600 (K.state a k)) i ⦄ := by
+  refine WP.spec_bind (rounds.spec K a 22#usize 11 rfl (by decide)) fun ⟨b, c⟩ hb ↦ ?_
+  simp only [index_RC22, bind_ok]
+  refine WP.spec_bind (kernels_round.spec K b b c _ fun k hk ↦ (hb k hk).2) fun ⟨c, d⟩ hd ↦ ?_
+  refine WP.spec_mono (last_round.spec K d c fun k hk ↦ (hd k hk).2) fun r hr k hk i hi ↦ ?_
+  have e := (hd k hk).1
+  simp only at e
+  rw [hr k hk i hi, e, (hb k hk).1, RC_spec 22 (by decide), RC_spec 23 (by decide)]
+  rfl
+
+/-- The same, however a round is done. -/
+theorem permute_first_of_many.spec (a : Array S 25#usize) :
+    kernels.permute_first_of_many L a ⦃ r => ∀ k < K.width, ∀ i < 5,
+      K.lane r.val[i]! k = Keccak.lane (Keccak.keccakF1600 (K.state a k)) i ⦄ := by
+  obtain ⟨roomy, h⟩ := K.HOLDS_A_STATE
+  rw [kernels.permute_first_of_many, h, bind_ok]
+  cases roomy
+  · exact permute_first.spec K a
+  refine WP.spec_bind (rounds_in_registers_loop.spec K 23 23#usize (by decide) a 0#usize rfl)
+    fun b hb ↦ ?_
+  refine WP.spec_bind (parities.spec K b) fun c hc ↦ ?_
+  refine WP.spec_mono (last_round.spec K b c hc) fun r hr k hk i hi ↦ ?_
+  rw [hr k hk i hi, hb k hk, RC_spec 23 (by decide)]
+  rfl
 
 end libxmss.Proofs

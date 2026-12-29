@@ -35,10 +35,11 @@ inductive dispatch.Kind where
 def dispatch.Engine := dispatch.Kind
 
 /-- Trait declaration: [libxmss::kernels::Lane]
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 72:0-95:1
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 72:0-97:1
     Visibility: public -/
 structure kernels.Lane (Self : Type _) where
   WIDTH : Result Std.Usize
+  HOLDS_A_STATE : Result Bool
   coremarkerCopyInst : core.marker.Copy Self
   splat : Std.U64 → Result Self
   load : Slice Std.U64 → Std.Usize → Result Self
@@ -53,7 +54,7 @@ structure kernels.Lane (Self : Type _) where
   chi : Self → Self → Self → Result Self
 
 /-- [libxmss::lanes::Counter]
-    Source: 'crates/xmss/src/lanes.rs', lines 428:0-432:1
+    Source: 'crates/xmss/src/lanes.rs', lines 441:0-445:1
     Visibility: public -/
 structure lanes.Counter where
   high : Std.U32
@@ -61,14 +62,14 @@ structure lanes.Counter where
   low : Std.U64
 
 /-- [libxmss::lanes::Group]
-    Source: 'crates/xmss/src/lanes.rs', lines 589:0-594:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 602:0-607:1 -/
 structure lanes.Group where
   chains : Array Std.Usize 8#usize
   count : Std.Usize
   next : Std.Usize
 
 /-- [libxmss::lanes::Chains]
-    Source: 'crates/xmss/src/lanes.rs', lines 581:0-585:1
+    Source: 'crates/xmss/src/lanes.rs', lines 594:0-598:1
     Visibility: public -/
 structure lanes.Chains where
   values : Array (Array Std.U64 3#usize) 640#usize
@@ -76,7 +77,7 @@ structure lanes.Chains where
   «to» : Array Std.U8 640#usize
 
 /-- [libxmss::lanes::Step]
-    Source: 'crates/xmss/src/lanes.rs', lines 617:0-622:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 630:0-635:1 -/
 structure lanes.Step (S : Type _) where
   p : Array S 3#usize
   e : S
@@ -84,14 +85,14 @@ structure lanes.Step (S : Type _) where
   value : Array S 3#usize
 
 /-- [libxmss::lanes::Key]
-    Source: 'crates/xmss/src/lanes.rs', lines 574:0-577:1
+    Source: 'crates/xmss/src/lanes.rs', lines 587:0-590:1
     Visibility: public -/
 structure lanes.Key where
   p : Array Std.U64 3#usize
   e : Std.U32
 
 /-- [libxmss::lanes::Claim]
-    Source: 'crates/xmss/src/lanes.rs', lines 711:0-719:1
+    Source: 'crates/xmss/src/lanes.rs', lines 724:0-732:1
     Visibility: public -/
 structure lanes.Claim where
   key : lanes.Key
@@ -156,7 +157,7 @@ structure signer.Keygen where
   nodes : alloc.vec.Vec (Array Std.U8 20#usize)
 
 /-- [libxmss::signer::Signer]
-    Source: 'crates/xmss/src/signer.rs', lines 169:0-178:1
+    Source: 'crates/xmss/src/signer.rs', lines 193:0-202:1
     Visibility: public -/
 structure signer.Signer where
   key : scheme.SecretKey
@@ -167,7 +168,7 @@ structure signer.Signer where
   threads : Std.Usize
 
 /-- [libxmss::signer::Refused]
-    Source: 'crates/xmss/src/signer.rs', lines 159:0-166:1
+    Source: 'crates/xmss/src/signer.rs', lines 183:0-190:1
     Visibility: public -/
 @[discriminant isize]
 inductive signer.Refused where

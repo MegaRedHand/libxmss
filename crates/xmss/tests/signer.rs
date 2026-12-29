@@ -104,11 +104,38 @@ fn a_restart_does_not_reuse_leaf_indices() {
     let stored = signer.next_leaf();
     drop(signer);
     let keygen = Keygen::new(&[4; 32], 11, nodes).unwrap();
-    let (again, mut signer) = keygen.finish(stored).unwrap();
-    assert_eq!(again, public);
+    let mut signer = keygen.finish_registered(&public, stored).unwrap();
     assert_eq!(signer.sign(5, &[2; 40]), Err(Refused::Used));
     let signature = signer.sign(6, &[2; 40]).unwrap();
     assert!(verify(&public, &[2; 40], &signature));
+}
+
+/// Only the nodes and the public key of one key together give its signer.
+#[test]
+fn only_the_registered_key_signs() {
+    let seed = [6; 32];
+    let mut keygen = Keygen::new(&seed, 12, Vec::new()).unwrap();
+    keygen.advance(3, 1);
+    let unfinished = keygen.nodes().to_vec();
+    keygen.advance(1, 1);
+    let nodes = keygen.nodes().to_vec();
+    let public = keygen.finish(0).unwrap().0;
+    let finish = |nodes: &[_], public: &_| {
+        let keygen = Keygen::new(&seed, 12, nodes.to_vec()).unwrap();
+        keygen.finish_registered(public, 7)
+    };
+    assert_eq!(finish(&nodes, &public).unwrap().next_leaf(), 7);
+    assert!(finish(&unfinished, &public).is_none());
+    for i in 1..4 {
+        let mut wrong = nodes.clone();
+        wrong[i][19] ^= 1;
+        assert!(finish(&wrong, &public).is_none());
+    }
+    for i in 0..40 {
+        let mut other = public;
+        other[i] ^= 0x80;
+        assert!(finish(&nodes, &other).is_none());
+    }
 }
 
 /// Stopped after every node, and started again from what was stored.

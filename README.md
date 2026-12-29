@@ -22,7 +22,8 @@ use libxmss::signer::{Keygen, verify};
 let mut keygen = Keygen::new(&seed, 18, Vec::new()).unwrap(); // 2^18 leaves
 keygen.advance(usize::MAX, threads);
 let nodes = keygen.nodes().to_vec(); // not secret: with them, this need not be done again
-let (public, mut signer) = keygen.finish(0).unwrap(); // after a restart: finish(stored)
+let (public, mut signer) = keygen.finish(0).unwrap();
+// after a restart, from the stored nodes: keygen.finish_registered(&public, stored)
 
 let signature = signer.sign(leaf, &message)?; // refuses a leaf that is used already
 store(signer.next_leaf()); // before the signature leaves the machine
@@ -67,7 +68,7 @@ times as long as libxmss each takes.
 
 | | libxmss | leanVM | eth-xmss-vrf |
 |---|---|---|---|
-| Key generation, a leaf | **4.8 µs** | 8.4 µs (1.8x) | 20.6 µs (4.3x) |
+| Key generation, a leaf | **4.7 µs** | 8.4 µs (1.8x) | 20.6 µs (4.4x) |
 | Signing, average of 64 | **1.5 ms** | 11.4 ms (7.5x) | 27.1 ms (18x) |
 | Verification | **9.3 µs** | 11.9 µs (1.3x) | 24.0 µs (2.6x) |
 | Verification, in batches of 64 | **2.5 µs** | 11.9 µs (4.7x) | 24.0 µs (9.5x) |
@@ -76,10 +77,10 @@ times as long as libxmss each takes.
 
 | | libxmss | leanVM | eth-xmss-vrf |
 |---|---|---|---|
-| Key generation, a leaf | **17.3 µs** | 20.6 µs (1.2x) | 31.7 µs (1.8x) |
-| Signing, average of 64 | **5.1 ms** | 27.8 ms (5.5x) | 40.7 ms (8.0x) |
-| Verification | **12.2 µs** | 14.5 µs (1.2x) | 20.2 µs (1.7x) |
-| Verification, in batches of 64 | **8.7 µs** | 14.5 µs (1.7x) | 20.2 µs (2.3x) |
+| Key generation, a leaf | **16.6 µs** | 20.1 µs (1.2x) | 30.8 µs (1.9x) |
+| Signing, average of 64 | **5.0 ms** | 27.1 ms (5.5x) | 39.0 ms (7.9x) |
+| Verification | **12.0 µs** | 14.2 µs (1.2x) | 18.9 µs (1.6x) |
+| Verification, in batches of 64 | **8.6 µs** | 14.2 µs (1.7x) | 18.9 µs (2.2x) |
 
 **Ryzen 5 3600, AVX2**
 
@@ -122,7 +123,7 @@ leaves, and a VRF key of 2^32 slots. On the 9700X, **one thread each**:
 
 | | libxmss | leanVM | eth-xmss-vrf |
 |---|---|---|---|
-| leanXMSS key | **5.7 h** | 10.0 h (1.8x) | 24.6 h (4.3x) |
+| leanXMSS key | **5.6 h** | 10.0 h (1.8x) | 24.6 h (4.4x) |
 | VRF key | **2.9 min** | 10.9 min (3.7x) | 11.8 min (4.0x) |
 
 These times are computed from those of a leaf and of a slot, not from a full run.

@@ -32,4 +32,6 @@ Defaults chosen by the agent, open to veto:
 - **Kernels** use Rust intrinsics, not assembly.
 - **`Keygen::finish(next_leaf)`** takes where to go on signing, so that a restart cannot forget it. It
   always started at 0 before, which an independent review found to invite leaf reuse.
+- **`Keygen::finish_registered(public, next_leaf)`** gives a signer only if the nodes make the registered
+  key. leanVM and eth-xmss-vrf refuse other nodes when they load a key, and here the caller had to compare.
 - **Public API:** `signer` and `scheme`. The other modules are public for the tests only, and hidden.

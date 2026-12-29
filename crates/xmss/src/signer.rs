@@ -58,9 +58,9 @@ pub struct Keygen {
 impl Keygen {
     /// Starts the key of `seed` over the leaf indices below `2^b`, or goes on from `nodes`, those that
     /// [`Keygen::nodes`] gave. `None` if `b > 32`, if there are too many nodes, or if the first one is
-    /// not of this seed and `b`. The others are not checked, and a wrong one makes another public key. So
-    /// compare the one from [`Keygen::finish`] with the one you registered, stored apart from the nodes:
-    /// signing under both at the same leaf indices lets others forge signatures.
+    /// not of this seed and `b`. The others are not checked, and a wrong one makes another public key. Signing
+    /// under both at the same leaf indices lets others forge signatures: for a key that is registered, end with
+    /// [`Keygen::finish_registered`].
     ///
     /// One seed makes one key: never use a seed twice, not even with another `b`.
     pub fn new(seed: &Seed, b: u32, nodes: Vec<Hash>) -> Option<Keygen> {
@@ -127,10 +127,34 @@ impl Keygen {
     /// `next_leaf` is 0 for a key that never signed. For any other it is the last
     /// [`Signer::next_leaf`] that was stored: see [`Signer::new`].
     ///
-    /// For a key made before, check that the public key is the registered one: see [`Keygen::new`].
+    /// For a key made before, use [`Keygen::finish_registered`].
     pub fn finish(mut self, next_leaf: u64) -> Option<(PublicKey, Signer)> {
         let _wipe = WipeStack;
         self.signer(next_leaf)
+    }
+
+    /// The signer of a key made before, whose registered public key is `public`: `None` if the nodes make
+    /// another key, or if there are nodes left to make. `public` must not come from where the nodes were stored.
+    ///
+    /// `next_leaf` is the last [`Signer::next_leaf`] that was stored: see [`Signer::new`].
+    pub fn finish_registered(mut self, public: &PublicKey, next_leaf: u64) -> Option<Signer> {
+        let _wipe = WipeStack;
+        self.registered(public, next_leaf)
+    }
+
+    // Holds a signer, so not in the frame of the function that wipes the stack.
+    #[inline(never)]
+    fn registered(&mut self, public: &PublicKey, next_leaf: u64) -> Option<Signer> {
+        match self.signer(next_leaf) {
+            None => None,
+            Some((made, signer)) => {
+                if made == *public {
+                    Some(signer)
+                } else {
+                    None
+                }
+            }
+        }
     }
 
     #[inline(never)]

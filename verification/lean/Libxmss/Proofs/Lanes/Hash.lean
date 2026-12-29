@@ -19,13 +19,21 @@ namespace libxmss.Proofs
 
 variable {S : Type} [Inhabited S] {L : kernels.Lane S} (K : Lawful L)
 
-/-- `hash` returns the first 20 bytes of the digest whose last block is in the state. -/
-theorem hash.spec (a : Array S 25#usize) :
-    lanes.hash L a ⦃ r => ∀ k < K.width, ∀ d : Bytes,
-      Keccak.keccakF1600 (K.state a k) = absorbed 0x01 d →
-      K.Holds r k ((run (Spec.keccak256 d)).take 20) ⦄ := by
-  unfold lanes.hash
-  refine WP.spec_bind (permute_first.spec K a) fun b hb ↦ ?_
+/-- Lane `k` of `r` holds the first 20 bytes of the digest whose last block is in lane `k` of `a`. -/
+def Hashed (a : Array S 25#usize) (r : Array S 3#usize) : Prop :=
+  ∀ k < K.width, ∀ d : Bytes, Keccak.keccakF1600 (K.state a k) = absorbed 0x01 d →
+    K.Holds r k ((run (Spec.keccak256 d)).take 20)
+
+/-- The hash value in the first row of the permutation. -/
+private theorem first_row.spec (a : Array S 25#usize) (b : Array S 5#usize)
+    (hb : ∀ k < K.width, ∀ i < 5,
+      K.lane b.val[i]! k = Keccak.lane (Keccak.keccakF1600 (K.state a k)) i) :
+    (do
+      let x ← Array.index_usize b 0#usize
+      let y ← Array.index_usize b 1#usize
+      let z ← Array.index_usize b 2#usize
+      let t ← lanes.low_half L z
+      ok (Array.make 3#usize [x, y, t])) ⦃ r => Hashed K a r ⦄ := by
   simp (disch := simp) only [bind_ok, index_eq]
   refine WP.spec_bind (low_half.spec K _) fun t ht ↦ ?_
   rw [WP.spec_ok]
@@ -39,22 +47,36 @@ theorem hash.spec (a : Array S 25#usize) :
   rw [← hb 0 (by decide), ← hb 1 (by decide)] at this
   exact this
 
+theorem hash.spec (a : Array S 25#usize) : lanes.hash L a ⦃ r => Hashed K a r ⦄ :=
+  WP.spec_bind (permute_first.spec K a) (first_row.spec K a)
+
+theorem hash_of_many.spec (a : Array S 25#usize) : lanes.hash_of_many L a ⦃ r => Hashed K a r ⦄ :=
+  WP.spec_bind (permute_first_of_many.spec K a) (first_row.spec K a)
+
 theorem run_th (P a x : Bytes) :
     run (Spec.th P a x) = (run (Spec.keccak256 (P ++ a ++ x))).take 20 := by
   rw [Spec.th, run_map]; rfl
 
-/-- One step of a chain, in every lane. The addresses' fields are `field`s below `2^32`. -/
-theorem chain_step.spec (p v : Array S 3#usize) (e i j : S) :
-    lanes.chain_step L p e i j v ⦃ r => ∀ k < K.width, ∀ (P x : Bytes) (e' i' j' : ℕ),
-      e' < 2 ^ 32 → i' < 2 ^ 32 → j' < 2 ^ 32 → K.Holds p k P → K.Holds v k x →
-      K.lane e k = field e' → K.lane i k = field i' → K.lane j k = field j' →
-      K.Holds r k (run (Spec.th P (Spec.adrs Spec.CHAIN e' i' j') x)) ⦄ := by
-  refine chain_step_block K p v e i j _ fun a ha ↦ ?_
-  refine WP.spec_mono (hash.spec K a) fun r hr k hk P x e' i' j' _ _ _ hP hx he hi hj ↦ ?_
+/-- `r` is one step of a chain after `v`, in every lane. The addresses' fields are `field`s below `2^32`. -/
+def OneStep (p v : Array S 3#usize) (e i j : S) (r : Array S 3#usize) : Prop :=
+  ∀ k < K.width, ∀ (P x : Bytes) (e' i' j' : ℕ),
+    e' < 2 ^ 32 → i' < 2 ^ 32 → j' < 2 ^ 32 → K.Holds p k P → K.Holds v k x →
+    K.lane e k = field e' → K.lane i k = field i' → K.lane j k = field j' →
+    K.Holds r k (run (Spec.th P (Spec.adrs Spec.CHAIN e' i' j') x))
+
+/-- Whoever hashes the block of a chain step makes the step. -/
+theorem chain_hash.spec (p v : Array S 3#usize) (e i j : S) :
+    lanes.chain_block L p e i j v ⦃ a => ∀ r, Hashed K a r → OneStep K p v e i j r ⦄ := by
+  refine WP.spec_mono (chain_block.spec K p v e i j) fun a ha r hr ↦ ?_
+  intro k hk P x e' i' j' _ _ _ hP hx he hi hj
   rw [run_th]
   refine hr k hk _ (absorbed_block K a k 0x01 _ ?_ (ha k hk P x e' i' j' hP hx he hi hj))
   simp only [List.length_append, hP.length, hx.length, adrs_length]
   decide
+
+theorem chain_step.spec (p v : Array S 3#usize) (e i j : S) :
+    lanes.chain_step L p e i j v ⦃ r => OneStep K p v e i j r ⦄ :=
+  WP.spec_bind (chain_hash.spec K p v e i j) fun a ha ↦ WP.spec_mono (hash.spec K a) ha
 
 /-- Nodes of level `z`, one in every lane. -/
 theorem lanes_nodes.spec (p left right : Array S 3#usize) (z : Std.U32) (j : S) :

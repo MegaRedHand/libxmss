@@ -51,7 +51,7 @@ def dispatch.Engine.width (self : dispatch.Engine) : Result Std.Usize := do
   | dispatch.Kind.Neon => ok 2#usize
 
 /-- [libxmss::lanes::load]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 126:4-131:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 133:4-138:5 -/
 @[rust_loop]
 def lanes.load_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S)
@@ -76,7 +76,7 @@ def lanes.load_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::load]:
-    Source: 'crates/xmss/src/lanes.rs', lines 121:0-133:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 128:0-140:1 -/
 def lanes.load
   {S : Type _} (kernelsLaneInst : kernels.Lane S)
   (x : Array (Array Std.U64 3#usize) 8#usize) :
@@ -95,7 +95,7 @@ def lanes.load
   ok (Array.make 3#usize [ t, t1, t2 ])
 
 /-- [libxmss::lanes::gather]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 358:4-361:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 371:4-374:5 -/
 @[rust_loop]
 def lanes.gather_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S)
@@ -120,7 +120,7 @@ def lanes.gather_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::gather]:
-    Source: 'crates/xmss/src/lanes.rs', lines 355:0-363:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 368:0-376:1 -/
 def lanes.gather
   {S : Type _} (kernelsLaneInst : kernels.Lane S)
   (tree : Array (Array Std.U64 3#usize) 2048#usize) («at» : Std.Usize)
@@ -133,7 +133,7 @@ def lanes.gather
   lanes.load kernelsLaneInst x1
 
 /-- [libxmss::lanes::lane]:
-    Source: 'crates/xmss/src/lanes.rs', lines 115:0-117:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 122:0-124:1 -/
 def lanes.lane
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (v : Array S 3#usize)
   (k : Std.Usize) :
@@ -148,7 +148,7 @@ def lanes.lane
   ok (Array.make 3#usize [ i, i1, i2 ])
 
 /-- [libxmss::lanes::scatter]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 347:4-350:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 360:4-363:5 -/
 @[rust_loop]
 def lanes.scatter_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (v : Array S 3#usize)
@@ -171,7 +171,7 @@ def lanes.scatter_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::scatter]:
-    Source: 'crates/xmss/src/lanes.rs', lines 345:0-351:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 358:0-364:1 -/
 @[reducible]
 def lanes.scatter
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (v : Array S 3#usize)
@@ -182,21 +182,73 @@ def lanes.scatter
   lanes.scatter_loop kernelsLaneInst v tree «at» count 0#usize
 
 /-- [libxmss::lanes::level_start]:
-    Source: 'crates/xmss/src/lanes.rs', lines 339:0-341:1
+    Source: 'crates/xmss/src/lanes.rs', lines 352:0-354:1
     Visibility: public -/
 def lanes.level_start (z : Std.U32) : Result Std.Usize := do
   let i ← 2048#usize >>> z
   2048#usize - i
 
 /-- [libxmss::lanes::low_half]:
-    Source: 'crates/xmss/src/lanes.rs', lines 74:0-76:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 81:0-83:1 -/
 def lanes.low_half
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (x : S) : Result S := do
   let t ← kernelsLaneInst.shl x 32#u32
   kernelsLaneInst.shr t 32#u32
 
+/-- [libxmss::keccak::RC]
+    Source: 'crates/xmss/src/keccak.rs', lines 7:0-32:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def keccak.RC : Array Std.U64 24#usize :=
+  Array.make 24#usize [
+    1#u64, 32898#u64, 9223372036854808714#u64, 9223372039002292224#u64,
+    32907#u64, 2147483649#u64, 9223372039002292353#u64,
+    9223372036854808585#u64, 138#u64, 136#u64, 2147516425#u64, 2147483658#u64,
+    2147516555#u64, 9223372036854775947#u64, 9223372036854808713#u64,
+    9223372036854808579#u64, 9223372036854808578#u64, 9223372036854775936#u64,
+    32778#u64, 9223372039002259466#u64, 9223372039002292353#u64,
+    9223372036854808704#u64, 2147483649#u64, 9223372039002292232#u64
+    ]
+
+/-- [libxmss::kernels::last_round]:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 350:0-368:1 -/
+def kernels.last_round
+  {S : Type _} (LaneInst : kernels.Lane S) (a : Array S 25#usize)
+  (c : Array S 5#usize) :
+  Result (Array S 5#usize)
+  := do
+  let t ← Array.index_usize c 4#usize
+  let t1 ← Array.index_usize c 1#usize
+  let d0 ← LaneInst.xor_rotated t t1
+  let t2 ← Array.index_usize c 0#usize
+  let t3 ← Array.index_usize c 2#usize
+  let d1 ← LaneInst.xor_rotated t2 t3
+  let t4 ← Array.index_usize c 3#usize
+  let d2 ← LaneInst.xor_rotated t1 t4
+  let d3 ← LaneInst.xor_rotated t3 t
+  let d4 ← LaneInst.xor_rotated t4 t2
+  let t5 ← Array.index_usize a 0#usize
+  let b0 ← LaneInst.xor t5 d0
+  let t6 ← Array.index_usize a 6#usize
+  let b1 ← LaneInst.xor_rotate 44#i32 20#i32 t6 d1
+  let t7 ← Array.index_usize a 12#usize
+  let b2 ← LaneInst.xor_rotate 43#i32 21#i32 t7 d2
+  let t8 ← Array.index_usize a 18#usize
+  let b3 ← LaneInst.xor_rotate 21#i32 43#i32 t8 d3
+  let t9 ← Array.index_usize a 24#usize
+  let b4 ← LaneInst.xor_rotate 14#i32 50#i32 t9 d4
+  let t10 ← LaneInst.chi b0 b1 b2
+  let i ← Array.index_usize keccak.RC 23#usize
+  let t11 ← LaneInst.splat i
+  let t12 ← LaneInst.xor t10 t11
+  let t13 ← LaneInst.chi b1 b2 b3
+  let t14 ← LaneInst.chi b2 b3 b4
+  let t15 ← LaneInst.chi b3 b4 b0
+  let t16 ← LaneInst.chi b4 b0 b1
+  ok (Array.make 5#usize [ t12, t13, t14, t15, t16 ])
+
 /-- [libxmss::kernels::round]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 115:0-222:1 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 184:0-291:1 -/
 def kernels.round
   {S : Type _} (LaneInst : kernels.Lane S) (a : Array S 25#usize)
   (c : Array S 5#usize) (rc : Std.U64) (out : Array S 25#usize) :
@@ -337,7 +389,7 @@ def kernels.round
   ok (Array.make 5#usize [ c03, c13, c23, c33, c43 ], out25)
 
 /-- [libxmss::kernels::parities]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 99:0-107:1 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 101:0-109:1 -/
 def kernels.parities
   {S : Type _} (LaneInst : kernels.Lane S) (a : Array S 25#usize) :
   Result (Array S 5#usize)
@@ -379,23 +431,8 @@ def kernels.parities
   let t34 ← LaneInst.xor3 t31 t32 t33
   ok (Array.make 5#usize [ t6, t13, t20, t27, t34 ])
 
-/-- [libxmss::keccak::RC]
-    Source: 'crates/xmss/src/keccak.rs', lines 7:0-32:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def keccak.RC : Array Std.U64 24#usize :=
-  Array.make 24#usize [
-    1#u64, 32898#u64, 9223372036854808714#u64, 9223372039002292224#u64,
-    32907#u64, 2147483649#u64, 9223372039002292353#u64,
-    9223372036854808585#u64, 138#u64, 136#u64, 2147516425#u64, 2147483658#u64,
-    2147516555#u64, 9223372036854775947#u64, 9223372036854808713#u64,
-    9223372036854808579#u64, 9223372036854808578#u64, 9223372036854775936#u64,
-    32778#u64, 9223372039002259466#u64, 9223372039002292353#u64,
-    9223372036854808704#u64, 2147483649#u64, 9223372039002292232#u64
-    ]
-
 /-- [libxmss::kernels::rounds]: loop 0:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 231:4-235:5 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 300:4-304:5 -/
 @[rust_loop]
 def kernels.rounds_loop
   {S : Type _} (LaneInst : kernels.Lane S) (count : Std.Usize)
@@ -416,7 +453,7 @@ def kernels.rounds_loop
 partial_fixpoint
 
 /-- [libxmss::kernels::rounds]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 226:0-237:1 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 295:0-306:1 -/
 def kernels.rounds
   {S : Type _} (LaneInst : kernels.Lane S) (state : Array S 25#usize)
   (count : Std.Usize) :
@@ -426,7 +463,7 @@ def kernels.rounds
   kernels.rounds_loop LaneInst count state state c 0#usize
 
 /-- [libxmss::kernels::permute_first]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 248:0-269:1
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 329:0-334:1
     Visibility: public -/
 def kernels.permute_first
   {S : Type _} (LaneInst : kernels.Lane S) (state : Array S 25#usize) :
@@ -435,35 +472,7 @@ def kernels.permute_first
   let (b, c) ← kernels.rounds LaneInst state 22#usize
   let i ← Array.index_usize keccak.RC 22#usize
   let (c1, b1) ← kernels.round LaneInst b c i b
-  let t ← Array.index_usize c1 4#usize
-  let t1 ← Array.index_usize c1 1#usize
-  let d0 ← LaneInst.xor_rotated t t1
-  let t2 ← Array.index_usize c1 0#usize
-  let t3 ← Array.index_usize c1 2#usize
-  let d1 ← LaneInst.xor_rotated t2 t3
-  let t4 ← Array.index_usize c1 3#usize
-  let d2 ← LaneInst.xor_rotated t1 t4
-  let d3 ← LaneInst.xor_rotated t3 t
-  let d4 ← LaneInst.xor_rotated t4 t2
-  let t5 ← Array.index_usize b1 0#usize
-  let b0 ← LaneInst.xor t5 d0
-  let t6 ← Array.index_usize b1 6#usize
-  let b11 ← LaneInst.xor_rotate 44#i32 20#i32 t6 d1
-  let t7 ← Array.index_usize b1 12#usize
-  let b2 ← LaneInst.xor_rotate 43#i32 21#i32 t7 d2
-  let t8 ← Array.index_usize b1 18#usize
-  let b3 ← LaneInst.xor_rotate 21#i32 43#i32 t8 d3
-  let t9 ← Array.index_usize b1 24#usize
-  let b4 ← LaneInst.xor_rotate 14#i32 50#i32 t9 d4
-  let t10 ← LaneInst.chi b0 b11 b2
-  let i1 ← Array.index_usize keccak.RC 23#usize
-  let t11 ← LaneInst.splat i1
-  let t12 ← LaneInst.xor t10 t11
-  let t13 ← LaneInst.chi b11 b2 b3
-  let t14 ← LaneInst.chi b2 b3 b4
-  let t15 ← LaneInst.chi b3 b4 b0
-  let t16 ← LaneInst.chi b4 b0 b11
-  ok (Array.make 5#usize [ t12, t13, t14, t15, t16 ])
+  kernels.last_round LaneInst b1 c1
 
 /-- [libxmss::lanes::hash]:
     Source: 'crates/xmss/src/lanes.rs', lines 68:0-71:1 -/
@@ -520,7 +529,7 @@ def lanes.LAST : Result Std.U64 := 128#u64 <<< 56#i32
 @[global_simps, irreducible] def hash.TREE : Std.U8 := 2#u8
 
 /-- [libxmss::lanes::nodes]:
-    Source: 'crates/xmss/src/lanes.rs', lines 310:0-332:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 323:0-345:1 -/
 def lanes.nodes
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (p : Array S 3#usize)
   (z : Std.U32) (j : S) (left : Array S 3#usize) (right : Array S 3#usize) :
@@ -577,7 +586,7 @@ def lanes.nodes
   lanes.hash kernelsLaneInst a12
 
 /-- [libxmss::lanes::consecutive]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 140:4-143:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 147:4-150:5 -/
 @[rust_loop]
 def lanes.consecutive_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (first : Std.U32)
@@ -597,7 +606,7 @@ def lanes.consecutive_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::consecutive]:
-    Source: 'crates/xmss/src/lanes.rs', lines 137:0-145:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 144:0-152:1 -/
 def lanes.consecutive
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (first : Std.U32) :
   Result S
@@ -608,7 +617,7 @@ def lanes.consecutive
   kernelsLaneInst.load s 0#usize
 
 /-- [libxmss::lanes::splat]:
-    Source: 'crates/xmss/src/lanes.rs', lines 109:0-111:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 116:0-118:1 -/
 def lanes.splat
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (v : Array Std.U64 3#usize) :
   Result (Array S 3#usize)
@@ -622,7 +631,7 @@ def lanes.splat
   ok (Array.make 3#usize [ t, t1, t2 ])
 
 /-- [libxmss::lanes::level]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 389:4-396:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 402:4-409:5 -/
 @[rust_loop]
 def lanes.level_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (p : Array Std.U64 3#usize)
@@ -655,7 +664,7 @@ def lanes.level_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::level]:
-    Source: 'crates/xmss/src/lanes.rs', lines 384:0-397:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 397:0-410:1 -/
 def lanes.level
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (p : Array Std.U64 3#usize)
   (first : Std.U32) (height : Std.U32) (z : Std.U32)
@@ -679,7 +688,7 @@ def lanes.level
 @[global_simps, irreducible] def lanes.RATE_WORDS : Std.Usize := 17#usize
 
 /-- [libxmss::lanes::absorb]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 273:4-276:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 286:4-289:5 -/
 @[rust_loop]
 def lanes.absorb_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (message : Array S 221#usize)
@@ -700,7 +709,7 @@ def lanes.absorb_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::absorb]:
-    Source: 'crates/xmss/src/lanes.rs', lines 270:0-278:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 283:0-291:1 -/
 @[reducible]
 def lanes.absorb
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (a : Array S 25#usize)
@@ -710,7 +719,7 @@ def lanes.absorb
   lanes.absorb_loop kernelsLaneInst message block a 0#usize
 
 /-- [libxmss::kernels::permute]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 241:0-244:1
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 322:0-325:1
     Visibility: public -/
 def kernels.permute
   {S : Type _} (LaneInst : kernels.Lane S) (state : Array S 25#usize) :
@@ -720,7 +729,7 @@ def kernels.permute
   ok a
 
 /-- [libxmss::lanes::hash_leaf]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 285:4-288:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 298:4-301:5 -/
 @[rust_loop]
 def lanes.hash_leaf_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (message : Array S 221#usize)
@@ -737,7 +746,7 @@ def lanes.hash_leaf_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::hash_leaf]:
-    Source: 'crates/xmss/src/lanes.rs', lines 282:0-290:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 295:0-303:1 -/
 def lanes.hash_leaf
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (message : Array S 221#usize)
   :
@@ -755,7 +764,7 @@ def lanes.hash_leaf
 @[global_simps, irreducible] def hash.WOTS_PK : Std.U8 := 1#u8
 
 /-- [libxmss::lanes::leaf_message]:
-    Source: 'crates/xmss/src/lanes.rs', lines 253:0-266:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 266:0-279:1 -/
 def lanes.leaf_message
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (p : Array S 3#usize) 
   (e : S) :
@@ -788,12 +797,12 @@ def lanes.leaf_message
     Visibility: public -/
 @[global_simps, irreducible] def hash.CHAIN : Std.U8 := 0#u8
 
-/-- [libxmss::lanes::chain_step]:
-    Source: 'crates/xmss/src/lanes.rs', lines 149:0-162:1 -/
-def lanes.chain_step
+/-- [libxmss::lanes::chain_block]:
+    Source: 'crates/xmss/src/lanes.rs', lines 156:0-169:1 -/
+def lanes.chain_block
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (p : Array S 3#usize) 
   (e : S) (i : S) (j : S) (v : Array S 3#usize) :
-  Result (Array S 3#usize)
+  Result (Array S 25#usize)
   := do
   let zero ← kernelsLaneInst.splat 0#u64
   let a := Array.repeat 25#usize zero
@@ -833,11 +842,170 @@ def lanes.chain_step
   let a8 ← Array.update a7 7#usize t22
   let i4 ← lanes.LAST
   let t23 ← kernelsLaneInst.splat i4
-  let a9 ← Array.update a8 16#usize t23
-  lanes.hash kernelsLaneInst a9
+  Array.update a8 16#usize t23
+
+/-- [libxmss::kernels::round_in_registers]:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 113:0-176:1 -/
+def kernels.round_in_registers
+  {S : Type _} (LaneInst : kernels.Lane S) (a : Array S 25#usize)
+  (rc : Std.U64) :
+  Result (Array S 25#usize)
+  := do
+  let t ← Array.index_usize a 0#usize
+  let t1 ← Array.index_usize a 5#usize
+  let t2 ← Array.index_usize a 10#usize
+  let t3 ← LaneInst.xor3 t t1 t2
+  let t4 ← Array.index_usize a 15#usize
+  let t5 ← Array.index_usize a 20#usize
+  let c0 ← LaneInst.xor3 t3 t4 t5
+  let t6 ← Array.index_usize a 1#usize
+  let t7 ← Array.index_usize a 6#usize
+  let t8 ← Array.index_usize a 11#usize
+  let t9 ← LaneInst.xor3 t6 t7 t8
+  let t10 ← Array.index_usize a 16#usize
+  let t11 ← Array.index_usize a 21#usize
+  let c1 ← LaneInst.xor3 t9 t10 t11
+  let t12 ← Array.index_usize a 2#usize
+  let t13 ← Array.index_usize a 7#usize
+  let t14 ← Array.index_usize a 12#usize
+  let t15 ← LaneInst.xor3 t12 t13 t14
+  let t16 ← Array.index_usize a 17#usize
+  let t17 ← Array.index_usize a 22#usize
+  let c2 ← LaneInst.xor3 t15 t16 t17
+  let t18 ← Array.index_usize a 3#usize
+  let t19 ← Array.index_usize a 8#usize
+  let t20 ← Array.index_usize a 13#usize
+  let t21 ← LaneInst.xor3 t18 t19 t20
+  let t22 ← Array.index_usize a 18#usize
+  let t23 ← Array.index_usize a 23#usize
+  let c3 ← LaneInst.xor3 t21 t22 t23
+  let t24 ← Array.index_usize a 4#usize
+  let t25 ← Array.index_usize a 9#usize
+  let t26 ← Array.index_usize a 14#usize
+  let t27 ← LaneInst.xor3 t24 t25 t26
+  let t28 ← Array.index_usize a 19#usize
+  let t29 ← Array.index_usize a 24#usize
+  let c4 ← LaneInst.xor3 t27 t28 t29
+  let d0 ← LaneInst.xor_rotated c4 c1
+  let d1 ← LaneInst.xor_rotated c0 c2
+  let d2 ← LaneInst.xor_rotated c1 c3
+  let d3 ← LaneInst.xor_rotated c2 c4
+  let d4 ← LaneInst.xor_rotated c3 c0
+  let b0 ← LaneInst.xor t d0
+  let b1 ← LaneInst.xor_rotate 44#i32 20#i32 t7 d1
+  let b2 ← LaneInst.xor_rotate 43#i32 21#i32 t14 d2
+  let b3 ← LaneInst.xor_rotate 21#i32 43#i32 t22 d3
+  let b4 ← LaneInst.xor_rotate 14#i32 50#i32 t29 d4
+  let b5 ← LaneInst.xor_rotate 28#i32 36#i32 t18 d3
+  let b6 ← LaneInst.xor_rotate 20#i32 44#i32 t25 d4
+  let b7 ← LaneInst.xor_rotate 3#i32 61#i32 t2 d0
+  let b8 ← LaneInst.xor_rotate 45#i32 19#i32 t10 d1
+  let b9 ← LaneInst.xor_rotate 61#i32 3#i32 t17 d2
+  let b10 ← LaneInst.xor_rotate 1#i32 63#i32 t6 d1
+  let b11 ← LaneInst.xor_rotate 6#i32 58#i32 t13 d2
+  let b12 ← LaneInst.xor_rotate 25#i32 39#i32 t20 d3
+  let b13 ← LaneInst.xor_rotate 8#i32 56#i32 t28 d4
+  let b14 ← LaneInst.xor_rotate 18#i32 46#i32 t5 d0
+  let b15 ← LaneInst.xor_rotate 27#i32 37#i32 t24 d4
+  let b16 ← LaneInst.xor_rotate 36#i32 28#i32 t1 d0
+  let b17 ← LaneInst.xor_rotate 10#i32 54#i32 t8 d1
+  let b18 ← LaneInst.xor_rotate 15#i32 49#i32 t16 d2
+  let b19 ← LaneInst.xor_rotate 56#i32 8#i32 t23 d3
+  let b20 ← LaneInst.xor_rotate 62#i32 2#i32 t12 d2
+  let b21 ← LaneInst.xor_rotate 55#i32 9#i32 t19 d3
+  let b22 ← LaneInst.xor_rotate 39#i32 25#i32 t26 d4
+  let b23 ← LaneInst.xor_rotate 41#i32 23#i32 t4 d0
+  let b24 ← LaneInst.xor_rotate 2#i32 62#i32 t11 d1
+  let t30 ← LaneInst.chi b0 b1 b2
+  let t31 ← LaneInst.splat rc
+  let t32 ← LaneInst.xor t30 t31
+  let t33 ← LaneInst.chi b1 b2 b3
+  let t34 ← LaneInst.chi b2 b3 b4
+  let t35 ← LaneInst.chi b3 b4 b0
+  let t36 ← LaneInst.chi b4 b0 b1
+  let t37 ← LaneInst.chi b5 b6 b7
+  let t38 ← LaneInst.chi b6 b7 b8
+  let t39 ← LaneInst.chi b7 b8 b9
+  let t40 ← LaneInst.chi b8 b9 b5
+  let t41 ← LaneInst.chi b9 b5 b6
+  let t42 ← LaneInst.chi b10 b11 b12
+  let t43 ← LaneInst.chi b11 b12 b13
+  let t44 ← LaneInst.chi b12 b13 b14
+  let t45 ← LaneInst.chi b13 b14 b10
+  let t46 ← LaneInst.chi b14 b10 b11
+  let t47 ← LaneInst.chi b15 b16 b17
+  let t48 ← LaneInst.chi b16 b17 b18
+  let t49 ← LaneInst.chi b17 b18 b19
+  let t50 ← LaneInst.chi b18 b19 b15
+  let t51 ← LaneInst.chi b19 b15 b16
+  let t52 ← LaneInst.chi b20 b21 b22
+  let t53 ← LaneInst.chi b21 b22 b23
+  let t54 ← LaneInst.chi b22 b23 b24
+  let t55 ← LaneInst.chi b23 b24 b20
+  let t56 ← LaneInst.chi b24 b20 b21
+  ok
+    (Array.make 25#usize [
+      t32, t33, t34, t35, t36, t37, t38, t39, t40, t41, t42, t43, t44, t45,
+      t46, t47, t48, t49, t50, t51, t52, t53, t54, t55, t56
+      ])
+
+/-- [libxmss::kernels::rounds_in_registers]: loop 0:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 313:4-316:5 -/
+@[rust_loop]
+def kernels.rounds_in_registers_loop
+  {S : Type _} (LaneInst : kernels.Lane S) (count : Std.Usize)
+  (a : Array S 25#usize) (i : Std.Usize) :
+  Result (Array S 25#usize)
+  := do
+  if i < count
+  then
+    let i1 ← Array.index_usize keccak.RC i
+    let a1 ← kernels.round_in_registers LaneInst a i1
+    let i2 ← i + 1#usize
+    kernels.rounds_in_registers_loop LaneInst count a1 i2
+  else ok a
+partial_fixpoint
+
+/-- [libxmss::kernels::rounds_in_registers]:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 310:0-318:1 -/
+@[reducible]
+def kernels.rounds_in_registers
+  {S : Type _} (LaneInst : kernels.Lane S) (state : Array S 25#usize)
+  (count : Std.Usize) :
+  Result (Array S 25#usize)
+  := do
+  kernels.rounds_in_registers_loop LaneInst count state 0#usize
+
+/-- [libxmss::kernels::permute_first_of_many]:
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 339:0-346:1
+    Visibility: public -/
+def kernels.permute_first_of_many
+  {S : Type _} (LaneInst : kernels.Lane S) (state : Array S 25#usize) :
+  Result (Array S 5#usize)
+  := do
+  let b ← LaneInst.HOLDS_A_STATE
+  if b
+  then
+    let a ← kernels.rounds_in_registers LaneInst state 23#usize
+    let a1 ← kernels.parities LaneInst a
+    kernels.last_round LaneInst a a1
+  else kernels.permute_first LaneInst state
+
+/-- [libxmss::lanes::hash_of_many]:
+    Source: 'crates/xmss/src/lanes.rs', lines 75:0-78:1 -/
+def lanes.hash_of_many
+  {S : Type _} (kernelsLaneInst : kernels.Lane S) (a : Array S 25#usize) :
+  Result (Array S 3#usize)
+  := do
+  let a1 ← kernels.permute_first_of_many kernelsLaneInst a
+  let x ← Array.index_usize a1 0#usize
+  let y ← Array.index_usize a1 1#usize
+  let z ← Array.index_usize a1 2#usize
+  let t ← lanes.low_half kernelsLaneInst z
+  ok (Array.make 3#usize [ x, y, t ])
 
 /-- [libxmss::lanes::two_chains]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 242:4-247:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 255:4-260:5 -/
 @[rust_loop]
 def lanes.two_chains_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (e : S) (p : Array S 3#usize)
@@ -849,15 +1017,17 @@ def lanes.two_chains_loop
   then
     let i ← lanes.swap j
     let position ← kernelsLaneInst.splat i
-    let a1 ← lanes.chain_step kernelsLaneInst p e chain_a position a
-    let b1 ← lanes.chain_step kernelsLaneInst p e chain_b position b
+    let a1 ← lanes.chain_block kernelsLaneInst p e chain_a position a
+    let a2 ← lanes.hash_of_many kernelsLaneInst a1
+    let a3 ← lanes.chain_block kernelsLaneInst p e chain_b position b
+    let b1 ← lanes.hash_of_many kernelsLaneInst a3
     let j1 ← j + 1#u32
-    lanes.two_chains_loop kernelsLaneInst e p chain_a chain_b a1 b1 j1
+    lanes.two_chains_loop kernelsLaneInst e p chain_a chain_b a2 b1 j1
   else ok (a, b)
 partial_fixpoint
 
 /-- [libxmss::lanes::two_chains]:
-    Source: 'crates/xmss/src/lanes.rs', lines 229:0-249:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 242:0-262:1 -/
 def lanes.two_chains
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (p : Array Std.U64 3#usize)
   (e : S) (i : Std.Usize) (a : Array S 3#usize) (b : Array S 3#usize) :
@@ -874,7 +1044,7 @@ def lanes.two_chains
   lanes.two_chains_loop kernelsLaneInst e p1 chain_a chain_b a b 0#u32
 
 /-- [libxmss::lanes::squeeze]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 193:4-196:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 206:4-209:5 -/
 @[rust_loop]
 def lanes.squeeze_loop
   {S : Type _} (a : Array S 25#usize) (out : Array S 204#usize)
@@ -893,7 +1063,7 @@ def lanes.squeeze_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::squeeze]:
-    Source: 'crates/xmss/src/lanes.rs', lines 191:0-197:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 204:0-210:1 -/
 @[reducible]
 def lanes.squeeze
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (a : Array S 25#usize)
@@ -908,7 +1078,7 @@ def lanes.squeeze
 @[global_simps, irreducible] def hash.WOTS_PRF : Std.U8 := 5#u8
 
 /-- [libxmss::lanes::secrets]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 218:4-222:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 231:4-235:5 -/
 @[rust_loop]
 def lanes.secrets_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (a : Array S 25#usize)
@@ -925,7 +1095,7 @@ def lanes.secrets_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::secrets]:
-    Source: 'crates/xmss/src/lanes.rs', lines 201:0-224:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 214:0-237:1 -/
 def lanes.secrets
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (p : Array Std.U64 3#usize)
   (seed : Array Std.U64 4#usize) (e : S) :
@@ -979,7 +1149,7 @@ def lanes.secrets
   lanes.secrets_loop kernelsLaneInst a12 out 0#usize
 
 /-- [libxmss::lanes::take]:
-    Source: 'crates/xmss/src/lanes.rs', lines 91:0-105:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 98:0-112:1 -/
 def lanes.take
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (words : Array S 204#usize)
   (i : Std.Usize) :
@@ -1008,7 +1178,7 @@ def lanes.take
     ok (Array.make 3#usize [ t2, t5, t6 ])
 
 /-- [libxmss::lanes::put]:
-    Source: 'crates/xmss/src/lanes.rs', lines 80:0-87:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 87:0-94:1 -/
 def lanes.put
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (words : Array S 221#usize)
   («at» : Std.Usize) (v : Array S 3#usize) :
@@ -1050,7 +1220,7 @@ def lanes.put
 @[global_simps, irreducible] def hash.N : Std.Usize := 20#usize
 
 /-- [libxmss::lanes::leaves]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 299:4-304:5
+    Source: 'crates/xmss/src/lanes.rs', lines 312:4-317:5
     Visibility: public -/
 @[rust_loop]
 def lanes.leaves_loop
@@ -1077,7 +1247,7 @@ def lanes.leaves_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::leaves]:
-    Source: 'crates/xmss/src/lanes.rs', lines 294:0-306:1
+    Source: 'crates/xmss/src/lanes.rs', lines 307:0-319:1
     Visibility: public -/
 def lanes.leaves
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (p : Array Std.U64 3#usize)
@@ -1092,7 +1262,7 @@ def lanes.leaves
   lanes.hash_leaf kernelsLaneInst message1
 
 /-- [libxmss::lanes::leaf_level]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 375:4-379:5
+    Source: 'crates/xmss/src/lanes.rs', lines 388:4-392:5
     Visibility: public -/
 @[rust_loop]
 def lanes.leaf_level_loop
@@ -1115,7 +1285,7 @@ def lanes.leaf_level_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::leaf_level]:
-    Source: 'crates/xmss/src/lanes.rs', lines 367:0-380:1
+    Source: 'crates/xmss/src/lanes.rs', lines 380:0-393:1
     Visibility: public -/
 @[reducible]
 def lanes.leaf_level
@@ -1127,7 +1297,7 @@ def lanes.leaf_level
   lanes.leaf_level_loop kernelsLaneInst p seed first count tree 0#usize
 
 /-- [libxmss::lanes::word_at]:
-    Source: 'crates/xmss/src/lanes.rs', lines 166:0-177:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 179:0-190:1 -/
 def lanes.word_at
   (x : Slice Std.U8) («at» : Std.Usize) : Result Std.U64 := do
   let i ← Slice.index_usize x «at»
@@ -1149,7 +1319,7 @@ def lanes.word_at
     (Array.make 8#usize [ i, i2, i4, i6, i8, i10, i12, i14 ]))
 
 /-- [libxmss::lanes::seed_words]:
-    Source: 'crates/xmss/src/lanes.rs', lines 180:0-187:1
+    Source: 'crates/xmss/src/lanes.rs', lines 193:0-200:1
     Visibility: public -/
 def lanes.seed_words
   (seed : Array Std.U8 32#usize) : Result (Array Std.U64 4#usize) := do
@@ -1201,7 +1371,7 @@ def lanes.words_of
   ok (Array.make 3#usize [ i8, i17, i23 ])
 
 /-- [libxmss::lanes::subtree]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 406:4-409:5
+    Source: 'crates/xmss/src/lanes.rs', lines 419:4-422:5
     Visibility: public -/
 @[rust_loop]
 def lanes.subtree_loop
@@ -1219,7 +1389,7 @@ def lanes.subtree_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::subtree]:
-    Source: 'crates/xmss/src/lanes.rs', lines 402:0-410:1
+    Source: 'crates/xmss/src/lanes.rs', lines 415:0-423:1
     Visibility: public -/
 def lanes.subtree
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (p : Array Std.U8 20#usize)
@@ -1234,7 +1404,7 @@ def lanes.subtree
   lanes.subtree_loop kernelsLaneInst first height tree1 p1 1#u32
 
 /-- [libxmss::kernels::neon::{impl libxmss::kernels::Lane for core::core_arch::arm_shared::neon::uint64x2_t}::chi]:
-    Source: 'crates/xmss/src/kernels/neon.rs', lines 64:4-66:5
+    Source: 'crates/xmss/src/kernels/neon.rs', lines 65:4-67:5
     Visibility: public -/
 def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.chi
   (a : core.core_arch.arm_shared.neon.uint64x2_t)
@@ -1245,7 +1415,7 @@ def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.chi
   core.core_arch.aarch64.neon.generated.vbcaxq_u64 a c b
 
 /-- [libxmss::kernels::neon::{impl libxmss::kernels::Lane for core::core_arch::arm_shared::neon::uint64x2_t}::xor_rotate]:
-    Source: 'crates/xmss/src/kernels/neon.rs', lines 59:4-61:5
+    Source: 'crates/xmss/src/kernels/neon.rs', lines 60:4-62:5
     Visibility: public -/
 def
   core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.xor_rotate
@@ -1256,7 +1426,7 @@ def
   core.core_arch.aarch64.neon.generated.vxarq_u64 R a b
 
 /-- [libxmss::kernels::neon::{impl libxmss::kernels::Lane for core::core_arch::arm_shared::neon::uint64x2_t}::xor_rotated]:
-    Source: 'crates/xmss/src/kernels/neon.rs', lines 54:4-56:5
+    Source: 'crates/xmss/src/kernels/neon.rs', lines 55:4-57:5
     Visibility: public -/
 def
   core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.xor_rotated
@@ -1267,7 +1437,7 @@ def
   core.core_arch.aarch64.neon.generated.vrax1q_u64 a b
 
 /-- [libxmss::kernels::neon::{impl libxmss::kernels::Lane for core::core_arch::arm_shared::neon::uint64x2_t}::xor3]:
-    Source: 'crates/xmss/src/kernels/neon.rs', lines 49:4-51:5
+    Source: 'crates/xmss/src/kernels/neon.rs', lines 50:4-52:5
     Visibility: public -/
 def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.xor3
   (a : core.core_arch.arm_shared.neon.uint64x2_t)
@@ -1278,7 +1448,7 @@ def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.xor3
   core.core_arch.aarch64.neon.generated.veor3q_u64 a b c
 
 /-- [libxmss::kernels::neon::{impl libxmss::kernels::Lane for core::core_arch::arm_shared::neon::uint64x2_t}::xor]:
-    Source: 'crates/xmss/src/kernels/neon.rs', lines 44:4-46:5
+    Source: 'crates/xmss/src/kernels/neon.rs', lines 45:4-47:5
     Visibility: public -/
 def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.xor
   (a : core.core_arch.arm_shared.neon.uint64x2_t)
@@ -1288,7 +1458,7 @@ def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.xor
   core.core_arch.arm_shared.neon.generated.veorq_u64 a b
 
 /-- [libxmss::kernels::neon::{impl libxmss::kernels::Lane for core::core_arch::arm_shared::neon::uint64x2_t}::shr]:
-    Source: 'crates/xmss/src/kernels/neon.rs', lines 39:4-41:5
+    Source: 'crates/xmss/src/kernels/neon.rs', lines 40:4-42:5
     Visibility: public -/
 def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.shr
   (a : core.core_arch.arm_shared.neon.uint64x2_t) (n : Std.U32) :
@@ -1300,7 +1470,7 @@ def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.shr
   core.core_arch.arm_shared.neon.generated.vshlq_u64 a ixt
 
 /-- [libxmss::kernels::neon::{impl libxmss::kernels::Lane for core::core_arch::arm_shared::neon::uint64x2_t}::shl]:
-    Source: 'crates/xmss/src/kernels/neon.rs', lines 34:4-36:5
+    Source: 'crates/xmss/src/kernels/neon.rs', lines 35:4-37:5
     Visibility: public -/
 def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.shl
   (a : core.core_arch.arm_shared.neon.uint64x2_t) (n : Std.U32) :
@@ -1311,7 +1481,7 @@ def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.shl
   core.core_arch.arm_shared.neon.generated.vshlq_u64 a ixt
 
 /-- [libxmss::kernels::neon::{impl libxmss::kernels::Lane for core::core_arch::arm_shared::neon::uint64x2_t}::get]:
-    Source: 'crates/xmss/src/kernels/neon.rs', lines 25:4-31:5
+    Source: 'crates/xmss/src/kernels/neon.rs', lines 26:4-32:5
     Visibility: public -/
 def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.get
   (self : core.core_arch.arm_shared.neon.uint64x2_t) (k : Std.Usize) :
@@ -1322,7 +1492,7 @@ def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.get
   else core.core_arch.arm_shared.neon.generated.vgetq_lane_u64 1#i32 self
 
 /-- [libxmss::kernels::neon::{impl libxmss::kernels::Lane for core::core_arch::arm_shared::neon::uint64x2_t}::load]:
-    Source: 'crates/xmss/src/kernels/neon.rs', lines 20:4-22:5
+    Source: 'crates/xmss/src/kernels/neon.rs', lines 21:4-23:5
     Visibility: public -/
 def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.load
   (x : Slice Std.U64) («at» : Std.Usize) :
@@ -1336,11 +1506,20 @@ def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.load
   core.core_arch.arm_shared.neon.generated.vcombine_u64 uxt uxt1
 
 /-- [libxmss::kernels::neon::{impl libxmss::kernels::Lane for core::core_arch::arm_shared::neon::uint64x2_t}::splat]:
-    Source: 'crates/xmss/src/kernels/neon.rs', lines 15:4-17:5
+    Source: 'crates/xmss/src/kernels/neon.rs', lines 16:4-18:5
     Visibility: public -/
 def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.splat
   (x : Std.U64) : Result core.core_arch.arm_shared.neon.uint64x2_t := do
   core.core_arch.arm_shared.neon.generated.vdupq_n_u64 x
+
+/-- [libxmss::kernels::neon::{impl libxmss::kernels::Lane for core::core_arch::arm_shared::neon::uint64x2_t}::HOLDS_A_STATE]
+    Source: 'crates/xmss/src/kernels/neon.rs', lines 13:4-13:37
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.HOLDS_A_STATE
+  : Bool :=
+  true
 
 /-- [libxmss::kernels::neon::{impl libxmss::kernels::Lane for core::core_arch::arm_shared::neon::uint64x2_t}::WIDTH]
     Source: 'crates/xmss/src/kernels/neon.rs', lines 12:4-12:27
@@ -1351,12 +1530,14 @@ def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.WIDTH
   2#usize
 
 /-- Trait implementation: [libxmss::kernels::neon::{impl libxmss::kernels::Lane for core::core_arch::arm_shared::neon::uint64x2_t}]
-    Source: 'crates/xmss/src/kernels/neon.rs', lines 11:0-67:1 -/
+    Source: 'crates/xmss/src/kernels/neon.rs', lines 11:0-68:1 -/
 @[reducible]
 def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane :
   kernels.Lane core.core_arch.arm_shared.neon.uint64x2_t := {
   WIDTH := ok
     core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.WIDTH
+  HOLDS_A_STATE := ok
+    core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane.HOLDS_A_STATE
   coremarkerCopyInst :=
     core.core_arch.arm_shared.neon.uint64x2_t.Insts.CoreMarkerCopy
   splat :=
@@ -1378,7 +1559,7 @@ def core.core_arch.arm_shared.neon.uint64x2_t.Insts.LibxmssKernelsLane :
 }
 
 /-- [libxmss::kernels::neon::subtree]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 13:8-15:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 69:0-69:45 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 13:8-15:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 70:0-70:45 -/
 def kernels.neon.subtree
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (first : Std.U32)
   (height : Std.U32) (tree : Array (Array Std.U64 3#usize) 2048#usize) :
@@ -1389,7 +1570,7 @@ def kernels.neon.subtree
     first height tree
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::chi]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 320:4-322:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 420:4-422:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.chi
   (a : Std.U64) (b : Std.U64) (c : Std.U64) : Result Std.U64 := do
@@ -1398,7 +1579,7 @@ def U64.Insts.LibxmssKernelsLane.chi
   ok (a ^^^ i1)
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::xor_rotate]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 315:4-317:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 415:4-417:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.xor_rotate
   (L : Std.I32) (R : Std.I32) (a : Std.U64) (b : Std.U64) :
@@ -1409,7 +1590,7 @@ def U64.Insts.LibxmssKernelsLane.xor_rotate
   ok (core.num.U64.rotate_left i i1)
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::xor_rotated]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 310:4-312:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 410:4-412:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.xor_rotated
   (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
@@ -1417,7 +1598,7 @@ def U64.Insts.LibxmssKernelsLane.xor_rotated
   ok (a ^^^ i)
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::xor3]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 305:4-307:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 405:4-407:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.xor3
   (a : Std.U64) (b : Std.U64) (c : Std.U64) : Result Std.U64 := do
@@ -1425,57 +1606,64 @@ def U64.Insts.LibxmssKernelsLane.xor3
   ok (i ^^^ c)
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::xor]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 300:4-302:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 400:4-402:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.xor
   (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
   ok (a ^^^ b)
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::shr]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 295:4-297:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 395:4-397:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.shr
   (a : Std.U64) (n : Std.U32) : Result Std.U64 := do
   a >>> n
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::shl]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 290:4-292:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 390:4-392:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.shl
   (a : Std.U64) (n : Std.U32) : Result Std.U64 := do
   a <<< n
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::get]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 285:4-287:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 385:4-387:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.get
   (self : Std.U64) (_k : Std.Usize) : Result Std.U64 := do
   ok self
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::load]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 280:4-282:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 380:4-382:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.load
   (x : Slice Std.U64) («at» : Std.Usize) : Result Std.U64 := do
   Slice.index_usize x «at»
 
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::splat]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 275:4-277:5
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 375:4-377:5
     Visibility: public -/
 def U64.Insts.LibxmssKernelsLane.splat (x : Std.U64) : Result Std.U64 := do
   ok x
 
+/-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::HOLDS_A_STATE]
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 372:4-372:38
+    Visibility: public -/
+@[global_simps, irreducible]
+def U64.Insts.LibxmssKernelsLane.HOLDS_A_STATE : Bool := false
+
 /-- [libxmss::kernels::{impl libxmss::kernels::Lane for u64}::WIDTH]
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 272:4-272:27
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 371:4-371:27
     Visibility: public -/
 @[global_simps, irreducible]
 def U64.Insts.LibxmssKernelsLane.WIDTH : Std.Usize := 1#usize
 
 /-- Trait implementation: [libxmss::kernels::{impl libxmss::kernels::Lane for u64}]
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 271:0-323:1 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 370:0-423:1 -/
 @[reducible]
 def U64.Insts.LibxmssKernelsLane : kernels.Lane Std.U64 := {
   WIDTH := ok U64.Insts.LibxmssKernelsLane.WIDTH
+  HOLDS_A_STATE := ok U64.Insts.LibxmssKernelsLane.HOLDS_A_STATE
   coremarkerCopyInst := core.marker.CopyU64
   splat := U64.Insts.LibxmssKernelsLane.splat
   load := U64.Insts.LibxmssKernelsLane.load
@@ -1505,7 +1693,7 @@ def dispatch.Engine.subtree
   | dispatch.Kind.Neon => kernels.neon.subtree p seed first height tree
 
 /-- [libxmss::lanes::digit_sums]:
-    Source: 'crates/xmss/src/lanes.rs', lines 414:0-417:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 427:0-430:1 -/
 def lanes.digit_sums (x : Std.U64) : Result Std.U64 := do
   let i ← lift (x &&& 3689348814741910323#u64)
   let i1 ← x >>> 2#i32
@@ -1517,7 +1705,7 @@ def lanes.digit_sums (x : Std.U64) : Result Std.U64 := do
   i3 + i5
 
 /-- [libxmss::lanes::digit_sum]:
-    Source: 'crates/xmss/src/lanes.rs', lines 421:0-424:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 434:0-437:1 -/
 def lanes.digit_sum (w : Array Std.U64 3#usize) : Result Std.U64 := do
   let i ← Array.index_usize w 0#usize
   let i1 ← lanes.digit_sums i
@@ -1531,7 +1719,7 @@ def lanes.digit_sum (w : Array Std.U64 3#usize) : Result Std.U64 := do
   i7 >>> 56#i32
 
 /-- [libxmss::lanes::first_codeword]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 510:4-512:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 523:4-525:5 -/
 @[rust_loop]
 def lanes.first_codeword_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (d : Array S 3#usize)
@@ -1551,7 +1739,7 @@ def lanes.first_codeword_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::first_codeword]:
-    Source: 'crates/xmss/src/lanes.rs', lines 508:0-514:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 521:0-527:1 -/
 @[reducible]
 def lanes.first_codeword
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (d : Array S 3#usize) :
@@ -1560,7 +1748,7 @@ def lanes.first_codeword
   lanes.first_codeword_loop kernelsLaneInst d 0#usize
 
 /-- [libxmss::lanes::splat_block]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 499:4-502:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 512:4-515:5 -/
 @[rust_loop]
 def lanes.splat_block_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S)
@@ -1578,7 +1766,7 @@ def lanes.splat_block_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::splat_block]:
-    Source: 'crates/xmss/src/lanes.rs', lines 496:0-504:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 509:0-517:1 -/
 def lanes.splat_block
   {S : Type _} (kernelsLaneInst : kernels.Lane S)
   (block : Array Std.U64 17#usize) :
@@ -1589,7 +1777,7 @@ def lanes.splat_block
   lanes.splat_block_loop kernelsLaneInst block out 0#usize
 
 /-- [libxmss::lanes::digest]:
-    Source: 'crates/xmss/src/lanes.rs', lines 472:0-492:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 485:0-505:1 -/
 def lanes.digest
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (block : Array S 17#usize)
   (r : Array S 3#usize) :
@@ -1636,7 +1824,7 @@ def lanes.digest
   lanes.hash kernelsLaneInst a17
 
 /-- [libxmss::lanes::{libxmss::lanes::Counter}::plus]:
-    Source: 'crates/xmss/src/lanes.rs', lines 445:4-455:5
+    Source: 'crates/xmss/src/lanes.rs', lines 458:4-468:5
     Visibility: public -/
 def lanes.Counter.plus
   (self : lanes.Counter) (c : Std.U64) : Result (Array Std.U64 3#usize) := do
@@ -1662,7 +1850,7 @@ def lanes.Counter.plus
   ok (Array.make 3#usize [ i4, i7, i8 ])
 
 /-- [libxmss::lanes::randomizers]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 463:4-466:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 476:4-479:5 -/
 @[rust_loop]
 def lanes.randomizers_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (r : lanes.Counter)
@@ -1682,7 +1870,7 @@ def lanes.randomizers_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::randomizers]:
-    Source: 'crates/xmss/src/lanes.rs', lines 460:0-468:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 473:0-481:1 -/
 def lanes.randomizers
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (r : lanes.Counter)
   (c : Std.U64) :
@@ -1694,7 +1882,7 @@ def lanes.randomizers
   lanes.load kernelsLaneInst x1
 
 /-- [libxmss::lanes::search]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 523:4-527:5
+    Source: 'crates/xmss/src/lanes.rs', lines 536:4-540:5
     Visibility: public -/
 @[rust_loop]
 def lanes.search_loop
@@ -1718,7 +1906,7 @@ def lanes.search_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::search]:
-    Source: 'crates/xmss/src/lanes.rs', lines 519:0-529:1
+    Source: 'crates/xmss/src/lanes.rs', lines 532:0-542:1
     Visibility: public -/
 def lanes.search
   {S : Type _} (kernelsLaneInst : kernels.Lane S)
@@ -1733,7 +1921,7 @@ def lanes.search
   else ok «to»
 
 /-- [libxmss::kernels::neon::search]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 48:8-50:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 69:0-69:45 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 48:8-50:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 70:0-70:45 -/
 def kernels.neon.search
   (block : Array Std.U64 17#usize) (r : lanes.Counter) («from» : Std.U64)
   («to» : Std.U64) :
@@ -1757,7 +1945,7 @@ def dispatch.Engine.search
   | dispatch.Kind.Neon => kernels.neon.search block r «from» «to»
 
 /-- [libxmss::lanes::store_group]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 651:4-654:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 664:4-667:5 -/
 @[rust_loop]
 def lanes.store_group_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (c : lanes.Chains)
@@ -1775,7 +1963,7 @@ def lanes.store_group_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::store_group]:
-    Source: 'crates/xmss/src/lanes.rs', lines 649:0-655:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 662:0-668:1 -/
 @[reducible]
 def lanes.store_group
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (c : lanes.Chains)
@@ -1785,7 +1973,7 @@ def lanes.store_group
   lanes.store_group_loop kernelsLaneInst c g v 0#usize
 
 /-- [libxmss::lanes::load_group]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 631:4-639:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 644:4-652:5 -/
 @[rust_loop]
 def lanes.load_group_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S)
@@ -1817,7 +2005,7 @@ def lanes.load_group_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::load_group]:
-    Source: 'crates/xmss/src/lanes.rs', lines 625:0-646:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 638:0-659:1 -/
 def lanes.load_group
   {S : Type _} (kernelsLaneInst : kernels.Lane S)
   (keys : Array lanes.Key 8#usize) (c : lanes.Chains) (g : lanes.Group) :
@@ -1840,7 +2028,7 @@ def lanes.load_group
   ok { p := a2, e := t, chain := t1, value := a3 }
 
 /-- [libxmss::lanes::group]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 604:4-611:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 617:4-624:5 -/
 @[rust_loop]
 def lanes.group_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (c : lanes.Chains)
@@ -1873,7 +2061,7 @@ def lanes.group_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::group]:
-    Source: 'crates/xmss/src/lanes.rs', lines 598:0-613:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 611:0-626:1 -/
 def lanes.group
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (c : lanes.Chains)
   (j : Std.U8) (start : Std.Usize) («end» : Std.Usize) :
@@ -1884,8 +2072,18 @@ def lanes.group
     lanes.group_loop kernelsLaneInst c j «end» a 0#usize start
   ok { chains := a1, count := i, next := i1 }
 
+/-- [libxmss::lanes::chain_step]:
+    Source: 'crates/xmss/src/lanes.rs', lines 173:0-175:1 -/
+def lanes.chain_step
+  {S : Type _} (kernelsLaneInst : kernels.Lane S) (p : Array S 3#usize) 
+  (e : S) (i : S) (j : S) (v : Array S 3#usize) :
+  Result (Array S 3#usize)
+  := do
+  let a ← lanes.chain_block kernelsLaneInst p e i j v
+  lanes.hash kernelsLaneInst a
+
 /-- [libxmss::lanes::steps]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 662:4-670:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 675:4-683:5 -/
 @[rust_loop]
 def lanes.steps_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S)
@@ -1908,7 +2106,7 @@ def lanes.steps_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::steps]:
-    Source: 'crates/xmss/src/lanes.rs', lines 659:0-671:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 672:0-684:1 -/
 def lanes.steps
   {S : Type _} (kernelsLaneInst : kernels.Lane S)
   (keys : Array lanes.Key 8#usize) (c : lanes.Chains) («end» : Std.Usize)
@@ -1921,7 +2119,7 @@ def lanes.steps
   lanes.steps_loop kernelsLaneInst keys c «end» j position 0#usize
 
 /-- [libxmss::lanes::advance]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 677:4-680:5
+    Source: 'crates/xmss/src/lanes.rs', lines 690:4-693:5
     Visibility: public -/
 @[rust_loop]
 def lanes.advance_loop
@@ -1940,7 +2138,7 @@ def lanes.advance_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::advance]:
-    Source: 'crates/xmss/src/lanes.rs', lines 675:0-681:1
+    Source: 'crates/xmss/src/lanes.rs', lines 688:0-694:1
     Visibility: public -/
 @[reducible]
 def lanes.advance
@@ -1951,14 +2149,14 @@ def lanes.advance
   lanes.advance_loop kernelsLaneInst keys c count 0#u8
 
 /-- [libxmss::lanes::{impl core::clone::Clone for libxmss::lanes::Key}::clone]:
-    Source: 'crates/xmss/src/lanes.rs', lines 573:9-573:14
+    Source: 'crates/xmss/src/lanes.rs', lines 586:9-586:14
     Visibility: public -/
 def lanes.Key.Insts.CoreCloneClone.clone
   (self : lanes.Key) : Result lanes.Key := do
   ok self
 
 /-- Trait implementation: [libxmss::lanes::{impl core::clone::Clone for libxmss::lanes::Key}]
-    Source: 'crates/xmss/src/lanes.rs', lines 573:9-573:14 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 586:9-586:14 -/
 @[reducible]
 def lanes.Key.Insts.CoreCloneClone : core.clone.Clone lanes.Key := {
   clone := lanes.Key.Insts.CoreCloneClone.clone
@@ -2003,7 +2201,7 @@ def lanes.hash_of
       ])
 
 /-- [libxmss::lanes::open]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 694:4-698:5
+    Source: 'crates/xmss/src/lanes.rs', lines 707:4-711:5
     Visibility: public -/
 @[rust_loop]
 def lanes.open_loop0
@@ -2026,7 +2224,7 @@ def lanes.open_loop0
 partial_fixpoint
 
 /-- [libxmss::lanes::open]: loop 1:
-    Source: 'crates/xmss/src/lanes.rs', lines 702:4-705:5
+    Source: 'crates/xmss/src/lanes.rs', lines 715:4-718:5
     Visibility: public -/
 @[rust_loop]
 def lanes.open_loop1
@@ -2052,7 +2250,7 @@ def lanes.open_loop1
 partial_fixpoint
 
 /-- [libxmss::lanes::open]:
-    Source: 'crates/xmss/src/lanes.rs', lines 685:0-707:1
+    Source: 'crates/xmss/src/lanes.rs', lines 698:0-720:1
     Visibility: public -/
 def lanes.open
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (p : Array Std.U8 20#usize)
@@ -2077,7 +2275,7 @@ def lanes.open
   lanes.open_loop1 c out 0#usize
 
 /-- [libxmss::kernels::neon::open]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 53:8-55:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 69:0-69:45 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 53:8-55:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 70:0-70:45 -/
 def kernels.neon.open
   (p : Array Std.U8 20#usize) (seed : Array Std.U8 32#usize) (e : Std.U32)
   (x : Array Std.U8 80#usize) :
@@ -2099,7 +2297,7 @@ def dispatch.Engine.open
   | dispatch.Kind.Neon => kernels.neon.open p seed e x
 
 /-- [libxmss::lanes::order]:
-    Source: 'crates/xmss/src/lanes.rs', lines 850:0-864:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 863:0-877:1 -/
 def lanes.order
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (keep : S)
   (a : Array S 3#usize) (b : Array S 3#usize) :
@@ -2127,7 +2325,7 @@ def lanes.order
     Array.make 3#usize [ t15, t16, t17 ])
 
 /-- [libxmss::lanes::claim_of]:
-    Source: 'crates/xmss/src/lanes.rs', lines 760:0-766:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 773:0-779:1 -/
 def lanes.claim_of
   (claims : Slice lanes.Claim) (k : Std.Usize) : Result lanes.Claim := do
   let i := Slice.len claims
@@ -2136,7 +2334,7 @@ def lanes.claim_of
   else Slice.index_usize claims 0#usize
 
 /-- [libxmss::lanes::climb_level]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 873:4-880:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 886:4-893:5 -/
 @[rust_loop]
 def lanes.climb_level_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (claims : Slice lanes.Claim)
@@ -2168,7 +2366,7 @@ def lanes.climb_level_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::climb_level]:
-    Source: 'crates/xmss/src/lanes.rs', lines 868:0-883:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 881:0-896:1 -/
 def lanes.climb_level
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (p : Array S 3#usize)
   (claims : Slice lanes.Claim) (z : Std.U32) (v : Array S 3#usize) :
@@ -2190,7 +2388,7 @@ def lanes.climb_level
   lanes.nodes kernelsLaneInst p i t1 left right
 
 /-- [libxmss::lanes::climb]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 890:4-893:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 903:4-906:5 -/
 @[rust_loop]
 def lanes.climb_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (p : Array S 3#usize)
@@ -2206,7 +2404,7 @@ def lanes.climb_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::climb]:
-    Source: 'crates/xmss/src/lanes.rs', lines 887:0-895:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 900:0-908:1 -/
 @[reducible]
 def lanes.climb
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (p : Array S 3#usize)
@@ -2216,7 +2414,7 @@ def lanes.climb
   lanes.climb_loop kernelsLaneInst p claims leaves 0#u32
 
 /-- [libxmss::lanes::ends]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 814:4-817:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 827:4-830:5 -/
 @[rust_loop]
 def lanes.ends_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (c : lanes.Chains)
@@ -2240,7 +2438,7 @@ def lanes.ends_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::ends]:
-    Source: 'crates/xmss/src/lanes.rs', lines 811:0-819:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 824:0-832:1 -/
 def lanes.ends
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (c : lanes.Chains)
   (count : Std.Usize) (i : Std.Usize) :
@@ -2252,7 +2450,7 @@ def lanes.ends
   lanes.load kernelsLaneInst x1
 
 /-- [libxmss::lanes::leaves_of_ends]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 841:4-844:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 854:4-857:5 -/
 @[rust_loop]
 def lanes.leaves_of_ends_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (c : lanes.Chains)
@@ -2271,7 +2469,7 @@ def lanes.leaves_of_ends_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::leaves_of_ends]:
-    Source: 'crates/xmss/src/lanes.rs', lines 838:0-846:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 851:0-859:1 -/
 def lanes.leaves_of_ends
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (p : Array S 3#usize) 
   (e : S) (c : lanes.Chains) (count : Std.Usize) :
@@ -2283,7 +2481,7 @@ def lanes.leaves_of_ends
   lanes.hash_leaf kernelsLaneInst message1
 
 /-- [libxmss::lanes::load_keys]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 827:4-832:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 840:4-845:5 -/
 @[rust_loop]
 def lanes.load_keys_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (claims : Slice lanes.Claim)
@@ -2304,7 +2502,7 @@ def lanes.load_keys_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::load_keys]:
-    Source: 'crates/xmss/src/lanes.rs', lines 823:0-834:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 836:0-847:1 -/
 def lanes.load_keys
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (claims : Slice lanes.Claim)
   :
@@ -2320,7 +2518,7 @@ def lanes.load_keys
   ok (a1, t)
 
 /-- [libxmss::lanes::roots]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 909:4-912:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 922:4-925:5 -/
 @[rust_loop]
 def lanes.roots_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (v : Array S 3#usize)
@@ -2338,7 +2536,7 @@ def lanes.roots_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::roots]:
-    Source: 'crates/xmss/src/lanes.rs', lines 904:0-914:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 917:0-927:1 -/
 def lanes.roots
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (claims : Slice lanes.Claim)
   (c : lanes.Chains) (count : Std.Usize) :
@@ -2352,7 +2550,7 @@ def lanes.roots
   lanes.roots_loop kernelsLaneInst v out 0#usize
 
 /-- [libxmss::lanes::same]:
-    Source: 'crates/xmss/src/lanes.rs', lines 898:0-900:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 911:0-913:1 -/
 def lanes.same
   (a : Array Std.U64 3#usize) (b : Array Std.U64 3#usize) : Result Bool := do
   let i ← Array.index_usize a 0#usize
@@ -2370,7 +2568,7 @@ def lanes.same
   else ok false
 
 /-- [libxmss::lanes::put_chains]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 802:4-806:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 815:4-819:5 -/
 @[rust_loop]
 def lanes.put_chains_loop
   (c : lanes.Chains) (k : Std.Usize) (claim : lanes.Claim)
@@ -2392,7 +2590,7 @@ def lanes.put_chains_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::put_chains]:
-    Source: 'crates/xmss/src/lanes.rs', lines 800:0-807:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 813:0-820:1 -/
 @[reducible]
 def lanes.put_chains
   (c : lanes.Chains) (k : Std.Usize) (claim : lanes.Claim)
@@ -2402,7 +2600,7 @@ def lanes.put_chains
   lanes.put_chains_loop c k claim x 0#usize
 
 /-- [libxmss::lanes::block_word]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 773:4-776:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 786:4-789:5 -/
 @[rust_loop]
 def lanes.block_word_loop
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (claims : Slice lanes.Claim)
@@ -2421,7 +2619,7 @@ def lanes.block_word_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::block_word]:
-    Source: 'crates/xmss/src/lanes.rs', lines 770:0-778:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 783:0-791:1 -/
 def lanes.block_word
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (claims : Slice lanes.Claim)
   (i : Std.Usize) :
@@ -2433,7 +2631,7 @@ def lanes.block_word
   kernelsLaneInst.load s 0#usize
 
 /-- [libxmss::lanes::digests]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 785:4-788:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 798:4-801:5 -/
 @[rust_loop]
 def lanes.digests_loop0
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (claims : Slice lanes.Claim)
@@ -2450,7 +2648,7 @@ def lanes.digests_loop0
 partial_fixpoint
 
 /-- [libxmss::lanes::digests]: loop 1:
-    Source: 'crates/xmss/src/lanes.rs', lines 791:4-794:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 804:4-807:5 -/
 @[rust_loop]
 def lanes.digests_loop1
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (claims : Slice lanes.Claim)
@@ -2468,7 +2666,7 @@ def lanes.digests_loop1
 partial_fixpoint
 
 /-- [libxmss::lanes::digests]:
-    Source: 'crates/xmss/src/lanes.rs', lines 782:0-796:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 795:0-809:1 -/
 def lanes.digests
   {S : Type _} (kernelsLaneInst : kernels.Lane S) (claims : Slice lanes.Claim)
   :
@@ -2484,7 +2682,7 @@ def lanes.digests
   lanes.digest kernelsLaneInst block1 a1
 
 /-- [libxmss::lanes::digits_of]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 562:4-565:5
+    Source: 'crates/xmss/src/lanes.rs', lines 575:4-578:5
     Visibility: public -/
 @[rust_loop]
 def lanes.digits_of_loop
@@ -2508,7 +2706,7 @@ def lanes.digits_of_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::digits_of]:
-    Source: 'crates/xmss/src/lanes.rs', lines 558:0-567:1
+    Source: 'crates/xmss/src/lanes.rs', lines 571:0-580:1
     Visibility: public -/
 def lanes.digits_of
   (w : Array Std.U64 3#usize) : Result (Array Std.U8 80#usize) := do
@@ -2517,7 +2715,7 @@ def lanes.digits_of
   lanes.digits_of_loop d x 0#usize
 
 /-- [libxmss::lanes::verify]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 930:4-938:5
+    Source: 'crates/xmss/src/lanes.rs', lines 943:4-951:5
     Visibility: public -/
 @[rust_loop]
 def lanes.verify_loop0
@@ -2548,7 +2746,7 @@ def lanes.verify_loop0
 partial_fixpoint
 
 /-- [libxmss::lanes::verify]: loop 1:
-    Source: 'crates/xmss/src/lanes.rs', lines 946:4-949:5
+    Source: 'crates/xmss/src/lanes.rs', lines 959:4-962:5
     Visibility: public -/
 @[rust_loop]
 def lanes.verify_loop1
@@ -2574,7 +2772,7 @@ def lanes.verify_loop1
 partial_fixpoint
 
 /-- [libxmss::lanes::verify]:
-    Source: 'crates/xmss/src/lanes.rs', lines 919:0-951:1
+    Source: 'crates/xmss/src/lanes.rs', lines 932:0-964:1
     Visibility: public -/
 def lanes.verify
   {S : Type _} {T : Type _} (kernelsLaneInst : kernels.Lane S)
@@ -2601,7 +2799,7 @@ def lanes.verify
   lanes.verify_loop1 claims count valid1 roots 0#usize
 
 /-- [libxmss::kernels::neon::verify]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 58:8-60:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 69:0-69:45 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 58:8-60:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 70:0-70:45 -/
 def kernels.neon.verify
   (claims : Slice lanes.Claim) : Result (Array Bool 8#usize) := do
   lanes.verify
@@ -2988,7 +3186,7 @@ def vrf_lanes.roots
   vrf_lanes.roots_loop1 kernelsLaneInst stack1 out 0#usize
 
 /-- [libxmss::kernels::neon::vrf_roots]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 18:8-20:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 69:0-69:45 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 18:8-20:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 70:0-70:45 -/
 def kernels.neon.vrf_roots
   (seed : Array Std.U8 32#usize) (first : Std.U64) :
   Result (Array (Array Std.U8 40#usize) 8#usize)
@@ -3201,7 +3399,7 @@ def vrf_lanes.leaf_run
   ok (a3, out)
 
 /-- [libxmss::kernels::neon::vrf_leaves]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 23:8-31:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 69:0-69:45 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 23:8-31:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 70:0-70:45 -/
 def kernels.neon.vrf_leaves
   (seed : Array Std.U8 32#usize) (batch : Std.U64) (skip : Std.Usize)
   (count : Std.Usize) (wanted : Std.Usize) :
@@ -3345,7 +3543,7 @@ def vrf_lanes.pairs
     Std.U8 40#usize)) 0#usize
 
 /-- [libxmss::kernels::neon::vrf_pairs]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 34:8-36:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 69:0-69:45 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 34:8-36:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 70:0-70:45 -/
 def kernels.neon.vrf_pairs
   (below : Slice (Array Std.U8 40#usize)) :
   Result (alloc.vec.Vec (Array Std.U8 40#usize))
@@ -3553,7 +3751,7 @@ def vrf_lanes.verify
   vrf_lanes.verify_loop2 kernelsLaneInst claims v1 out 0#usize
 
 /-- [libxmss::kernels::neon::vrf_verify]:
-    Source: 'crates/xmss/src/kernels/mod.rs', lines 39:8-45:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 69:0-69:45 -/
+    Source: 'crates/xmss/src/kernels/mod.rs', lines 39:8-45:9; this code is generated from a macro invocation at: 'crates/xmss/src/kernels/neon.rs', lines 70:0-70:45 -/
 def kernels.neon.vrf_verify
   (claims : Slice vrf_lanes.Claim) : Result (Array Bool 8#usize) := do
   let i := Slice.len claims
@@ -4056,7 +4254,7 @@ def hash.hash_at
   ok (to_slice_mut_back s2)
 
 /-- [libxmss::lanes::{libxmss::lanes::Counter}::new]:
-    Source: 'crates/xmss/src/lanes.rs', lines 435:4-441:5
+    Source: 'crates/xmss/src/lanes.rs', lines 448:4-454:5
     Visibility: public -/
 def lanes.Counter.new (r : Array Std.U8 20#usize) : Result lanes.Counter := do
   let i ← Array.index_usize r 0#usize
@@ -4090,7 +4288,7 @@ def lanes.Counter.new (r : Array Std.U8 20#usize) : Result lanes.Counter := do
   ok { high := i4, middle := i13, low := i22 }
 
 /-- [libxmss::lanes::digest_block]:
-    Source: 'crates/xmss/src/lanes.rs', lines 532:0-554:1
+    Source: 'crates/xmss/src/lanes.rs', lines 545:0-567:1
     Visibility: public -/
 def lanes.digest_block
   (p : Array Std.U8 20#usize) (root : Array Std.U8 20#usize)
@@ -4141,7 +4339,7 @@ def lanes.digest_block
       ])
 
 /-- [libxmss::lanes::words_from]: loop 0:
-    Source: 'crates/xmss/src/lanes.rs', lines 726:4-729:5 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 739:4-742:5 -/
 @[rust_loop]
 def lanes.words_from_loop
   {L : Std.Usize} (x : Slice Std.U8) («at» : Std.Usize)
@@ -4161,7 +4359,7 @@ def lanes.words_from_loop
 partial_fixpoint
 
 /-- [libxmss::lanes::words_from]:
-    Source: 'crates/xmss/src/lanes.rs', lines 723:0-731:1 -/
+    Source: 'crates/xmss/src/lanes.rs', lines 736:0-744:1 -/
 def lanes.words_from
   (L : Std.Usize) (x : Slice Std.U8) («at» : Std.Usize) :
   Result (Array (Array Std.U64 3#usize) L)
@@ -4200,7 +4398,7 @@ def scheme.SIGNATURE_LEN : Result Std.Usize := do
 def scheme.PUBLIC_KEY_LEN : Result Std.Usize := 2#usize * hash.N
 
 /-- [libxmss::lanes::{libxmss::lanes::Claim}::new]:
-    Source: 'crates/xmss/src/lanes.rs', lines 735:4-755:5
+    Source: 'crates/xmss/src/lanes.rs', lines 748:4-768:5
     Visibility: public -/
 def lanes.Claim.new
   («public» : Slice Std.U8) (m : Slice Std.U8) (signature : Slice Std.U8) :
@@ -5294,7 +5492,7 @@ def signer.Keygen.Insts.CoreOpsDropDrop.drop
   ok { self with seed := a, prf := a1 }
 
 /-- [libxmss::signer::root]:
-    Source: 'crates/xmss/src/signer.rs', lines 151:0-155:1 -/
+    Source: 'crates/xmss/src/signer.rs', lines 175:0-179:1 -/
 def signer.root
   (engine : dispatch.Engine) (p : Array Std.U8 20#usize)
   (seed : Array Std.U8 32#usize) (height : Std.U32) (j : Std.U32) :
@@ -5438,7 +5636,7 @@ def signer.Keygen.advance
     ok { self with nodes := v }
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::new]:
-    Source: 'crates/xmss/src/signer.rs', lines 185:4-194:5
+    Source: 'crates/xmss/src/signer.rs', lines 209:4-218:5
     Visibility: public -/
 def signer.Signer.new
   (key : scheme.SecretKey) (next_leaf : Std.U64) : Result signer.Signer := do
@@ -5456,7 +5654,7 @@ def signer.Signer.new
     }
 
 /-- [libxmss::signer::{libxmss::signer::Keygen}::signer]:
-    Source: 'crates/xmss/src/signer.rs', lines 137:4-146:5 -/
+    Source: 'crates/xmss/src/signer.rs', lines 161:4-170:5 -/
 def signer.Keygen.signer
   (self : signer.Keygen) (next_leaf : Std.U64) :
   Result ((Option ((Array Std.U8 40#usize) × signer.Signer)) × signer.Keygen)
@@ -5482,29 +5680,59 @@ def signer.Keygen.finish
   let (o, _) ← signer.Keygen.signer self next_leaf
   ok o
 
+/-- [libxmss::signer::{libxmss::signer::Keygen}::registered]:
+    Source: 'crates/xmss/src/signer.rs', lines 147:4-158:5 -/
+def signer.Keygen.registered
+  (self : signer.Keygen) («public» : Array Std.U8 40#usize)
+  (next_leaf : Std.U64) :
+  Result ((Option signer.Signer) × signer.Keygen)
+  := do
+  let (o, self1) ← signer.Keygen.signer self next_leaf
+  match o with
+  | none => ok (none, self1)
+  | some p =>
+    let (made, signer) := p
+    let b ←
+      core.array.equality.PartialEqArray.eq core.cmp.PartialEqU8 made
+        «public»
+    if b
+    then ok (some signer, self1)
+    else ok (none, self1)
+
+/-- [libxmss::signer::{libxmss::signer::Keygen}::finish_registered]:
+    Source: 'crates/xmss/src/signer.rs', lines 140:4-143:5
+    Visibility: public -/
+def signer.Keygen.finish_registered
+  (self : signer.Keygen) («public» : Array Std.U8 40#usize)
+  (next_leaf : Std.U64) :
+  Result (Option signer.Signer)
+  := do
+  let (o, _) ← signer.Keygen.registered self «public» next_leaf
+  ok o
+
 /-- [libxmss::signer::{impl core::clone::Clone for libxmss::signer::Refused}::clone]:
-    Source: 'crates/xmss/src/signer.rs', lines 158:9-158:14
+    Source: 'crates/xmss/src/signer.rs', lines 182:9-182:14
     Visibility: public -/
 def signer.Refused.Insts.CoreCloneClone.clone
   (self : signer.Refused) : Result signer.Refused := do
   ok self
 
 /-- Trait implementation: [libxmss::signer::{impl core::clone::Clone for libxmss::signer::Refused}]
-    Source: 'crates/xmss/src/signer.rs', lines 158:9-158:14 -/
+    Source: 'crates/xmss/src/signer.rs', lines 182:9-182:14 -/
 @[reducible]
 def signer.Refused.Insts.CoreCloneClone : core.clone.Clone signer.Refused := {
   clone := signer.Refused.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [libxmss::signer::{impl core::marker::Copy for libxmss::signer::Refused}]
-    Source: 'crates/xmss/src/signer.rs', lines 158:16-158:20 -/
+    Source: 'crates/xmss/src/signer.rs', lines 182:16-182:20 -/
 @[reducible]
 def signer.Refused.Insts.CoreMarkerCopy : core.marker.Copy signer.Refused := {
   cloneInst := signer.Refused.Insts.CoreCloneClone
 }
 
 /-- [libxmss::signer::{impl core::fmt::Debug for libxmss::signer::Refused}::fmt]:
-    Source: 'crates/xmss/src/signer.rs', lines 158:22-158:27
+    Source: 'crates/xmss/src/signer.rs', lines 182:22-182:27
     Visibility: public -/
 def signer.Refused.Insts.CoreFmtDebug.fmt
   (self : signer.Refused) (f : core.fmt.Formatter) :
@@ -5518,14 +5746,14 @@ def signer.Refused.Insts.CoreFmtDebug.fmt
     core.fmt.Formatter.write_str f (toStr "NoRandomizer")
 
 /-- Trait implementation: [libxmss::signer::{impl core::fmt::Debug for libxmss::signer::Refused}]
-    Source: 'crates/xmss/src/signer.rs', lines 158:22-158:27 -/
+    Source: 'crates/xmss/src/signer.rs', lines 182:22-182:27 -/
 @[reducible]
 def signer.Refused.Insts.CoreFmtDebug : core.fmt.Debug signer.Refused := {
   fmt := signer.Refused.Insts.CoreFmtDebug.fmt
 }
 
 /-- [libxmss::signer::{impl core::cmp::PartialEq<libxmss::signer::Refused> for libxmss::signer::Refused}::eq]:
-    Source: 'crates/xmss/src/signer.rs', lines 158:29-158:38
+    Source: 'crates/xmss/src/signer.rs', lines 182:29-182:38
     Visibility: public -/
 def signer.Refused.Insts.CoreCmpPartialEqRefused.eq
   (self : signer.Refused) (other : signer.Refused) : Result Bool := do
@@ -5534,7 +5762,7 @@ def signer.Refused.Insts.CoreCmpPartialEqRefused.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [libxmss::signer::{impl core::cmp::PartialEq<libxmss::signer::Refused> for libxmss::signer::Refused}]
-    Source: 'crates/xmss/src/signer.rs', lines 158:29-158:38 -/
+    Source: 'crates/xmss/src/signer.rs', lines 182:29-182:38 -/
 @[reducible]
 impl_def signer.Refused.Insts.CoreCmpPartialEqRefused : core.cmp.PartialEq
   signer.Refused signer.Refused := {
@@ -5544,34 +5772,34 @@ impl_def signer.Refused.Insts.CoreCmpPartialEqRefused : core.cmp.PartialEq
 }
 
 /-- Trait implementation: [libxmss::signer::{impl core::marker::StructuralPartialEq for libxmss::signer::Refused}]
-    Source: 'crates/xmss/src/signer.rs', lines 158:29-158:38 -/
+    Source: 'crates/xmss/src/signer.rs', lines 182:29-182:38 -/
 @[reducible]
 def signer.Refused.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq signer.Refused := {
 }
 
 /-- Trait implementation: [libxmss::signer::{impl core::cmp::Eq for libxmss::signer::Refused}]
-    Source: 'crates/xmss/src/signer.rs', lines 158:40-158:42 -/
+    Source: 'crates/xmss/src/signer.rs', lines 182:40-182:42 -/
 @[reducible]
 def signer.Refused.Insts.CoreCmpEq : core.cmp.Eq signer.Refused := {
   partialEqInst := signer.Refused.Insts.CoreCmpPartialEqRefused
 }
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::with_threads]:
-    Source: 'crates/xmss/src/signer.rs', lines 197:4-200:5
+    Source: 'crates/xmss/src/signer.rs', lines 221:4-224:5
     Visibility: public -/
 def signer.Signer.with_threads
   (self : signer.Signer) (threads : Std.Usize) : Result signer.Signer := do
   ok { self with threads }
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::next_leaf]:
-    Source: 'crates/xmss/src/signer.rs', lines 203:4-205:5
+    Source: 'crates/xmss/src/signer.rs', lines 227:4-229:5
     Visibility: public -/
 def signer.Signer.next_leaf (self : signer.Signer) : Result Std.U64 := do
   ok self.next
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::fill]:
-    Source: 'crates/xmss/src/signer.rs', lines 217:4-230:5 -/
+    Source: 'crates/xmss/src/signer.rs', lines 241:4-254:5 -/
 def signer.Signer.fill
   (self : signer.Signer) (e : Std.U32) : Result signer.Signer := do
   let height ← scheme.cached self.key.b
@@ -5590,7 +5818,7 @@ def signer.Signer.fill
     ok { self with tree := a, first := (some first) }
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::prepare]:
-    Source: 'crates/xmss/src/signer.rs', lines 209:4-214:5
+    Source: 'crates/xmss/src/signer.rs', lines 233:4-238:5
     Visibility: public -/
 def signer.Signer.prepare
   (self : signer.Signer) (e : Std.U32) : Result signer.Signer := do
@@ -5601,7 +5829,7 @@ def signer.Signer.prepare
   else ok self
 
 /-- [libxmss::signer::write_path]: loop 0:
-    Source: 'crates/xmss/src/signer.rs', lines 303:4-309:5 -/
+    Source: 'crates/xmss/src/signer.rs', lines 327:4-333:5 -/
 @[rust_loop]
 def signer.write_path_loop0
   (tree : Array (Array Std.U64 3#usize) 2048#usize) (e : Std.U32)
@@ -5640,7 +5868,7 @@ def signer.write_path_loop0
 partial_fixpoint
 
 /-- [libxmss::signer::write_path]: loop 1:
-    Source: 'crates/xmss/src/signer.rs', lines 310:4-315:5 -/
+    Source: 'crates/xmss/src/signer.rs', lines 334:4-339:5 -/
 @[rust_loop]
 def signer.write_path_loop1
   (v : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize))) (e : Std.U32)
@@ -5678,7 +5906,7 @@ def signer.write_path_loop1
 partial_fixpoint
 
 /-- [libxmss::signer::write_path]:
-    Source: 'crates/xmss/src/signer.rs', lines 299:0-316:1 -/
+    Source: 'crates/xmss/src/signer.rs', lines 323:0-340:1 -/
 def signer.write_path
   (key : scheme.SecretKey) (tree : Array (Array Std.U64 3#usize) 2048#usize)
   (e : Std.U32) (out : Array Std.U8 2264#usize) :
@@ -5692,7 +5920,7 @@ def signer.write_path
   signer.write_path_loop1 key.upper e out1 c «at» z
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::signature]:
-    Source: 'crates/xmss/src/signer.rs', lines 266:4-294:5 -/
+    Source: 'crates/xmss/src/signer.rs', lines 290:4-318:5 -/
 def signer.Signer.signature
   (self : signer.Signer) (e : Std.U32) (m : Array Std.U8 40#usize) :
   Result ((Option (Array Std.U8 2264#usize)) × signer.Signer)
@@ -5761,7 +5989,7 @@ def signer.Signer.signature
     ok (some out4, self1)
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::sign]:
-    Source: 'crates/xmss/src/signer.rs', lines 233:4-246:5
+    Source: 'crates/xmss/src/signer.rs', lines 257:4-270:5
     Visibility: public -/
 def signer.Signer.sign
   (self : signer.Signer) (e : Std.U32) (m : Array Std.U8 40#usize) :
@@ -5785,7 +6013,7 @@ def signer.Signer.sign
       | some signature => ok (core.result.Result.Ok signature, self1)
 
 /-- [libxmss::signer::{libxmss::signer::Signer}::sign_again_at_used_leaf]:
-    Source: 'crates/xmss/src/signer.rs', lines 250:4-262:5
+    Source: 'crates/xmss/src/signer.rs', lines 274:4-286:5
     Visibility: public -/
 def signer.Signer.sign_again_at_used_leaf
   (self : signer.Signer) (e : Std.U32) (m : Array Std.U8 40#usize) :

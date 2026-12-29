@@ -143,6 +143,17 @@ fn finish() {
     keygen.as_mut().unwrap().advance(1, 1);
     let mut out = None;
     check("finish", 3, &[], || out = keygen.take().unwrap().finish(0));
+    // Also when the signer is dropped inside, for another public key.
+    let public = out.unwrap().0;
+    for public in [public, [0; 40]] {
+        let mut keygen = Some(Keygen::new(&SEED, 3, Vec::new()).unwrap());
+        keygen.as_mut().unwrap().advance(1, 1);
+        let mut out = None;
+        check("finish_registered", 3, &[], || {
+            out = keygen.take().unwrap().finish_registered(&public, 0);
+        });
+        assert_eq!(out.is_some(), public != [0; 40]);
+    }
 }
 
 #[test]

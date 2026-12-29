@@ -106,6 +106,40 @@ libxmss.Proofs.Keygen.restart (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize) (
                   libxmss.Proofs.secretKey t.key = key.2 ∧
                     libxmss.Proofs.History key.2 (↑next) (↑t.next) (calls ++ calls') out ∧
                       libxmss.Proofs.Once (↑next) (calls ++ calls') out)
+libxmss.Proofs.Keygen.finish_registered.spec (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize) (b : Aeneas.Std.U32)
+  (g : libxmss.signer.Keygen) (hg : libxmss.Proofs.KeygenHolds g seed b)
+  («public» : Aeneas.Std.Array Aeneas.Std.U8 40#usize) (next : Aeneas.Std.U64) :
+  Aeneas.Std.WP.spec (g.finish_registered «public» next) fun o =>
+    ∃ (h : ↑b < leanXMSS.Spec.H + 1),
+      have key := libxmss.Proofs.run (leanXMSS.Spec.keygen (libxmss.Proofs.bytes ↑seed) ⟨↑b, h⟩);
+      if (↑g.nodes).length = 2 ^ (↑b - min 10 ↑b) ∧ libxmss.Proofs.bytes ↑«public» = key.1 then
+        ∃ s, o = some s ∧ libxmss.Proofs.SignerHolds s ∧ s.next = next ∧ libxmss.Proofs.secretKey s.key = key.2
+      else o = none
+libxmss.Proofs.Keygen.new.ok (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize) (b : Aeneas.Std.U32)
+  (l : libxmss.Proofs.Hashes) :
+  Aeneas.Std.WP.spec (libxmss.signer.Keygen.new seed b l) fun o =>
+    ∀ (g : libxmss.signer.Keygen), o = some g → libxmss.Proofs.KeygenOk g
+libxmss.Proofs.Keygen.finish.any (g : libxmss.signer.Keygen) (hg : libxmss.Proofs.KeygenOk g) (next : Aeneas.Std.U64) :
+  Aeneas.Std.WP.spec (g.finish next) fun o =>
+    if (↑g.nodes).length = 2 ^ (↑g.b - min 10 ↑g.b) then
+      ∃ pk s,
+        o = some (pk, s) ∧
+          libxmss.Proofs.SignerHolds s ∧
+            s.next = next ∧
+              s.key.seed = g.seed ∧
+                s.key.b = g.b ∧
+                  libxmss.Proofs.bytes ↑pk = libxmss.Proofs.bytes ↑s.key.p ++ libxmss.Proofs.bytes ↑s.key.root
+    else o = none
+libxmss.Proofs.Keygen.finish_registered.any (g : libxmss.signer.Keygen) (hg : libxmss.Proofs.KeygenOk g)
+  («public» : Aeneas.Std.Array Aeneas.Std.U8 40#usize) (next : Aeneas.Std.U64) :
+  Aeneas.Std.WP.spec (g.finish_registered «public» next) fun o =>
+    ∀ (s : libxmss.signer.Signer),
+      o = some s →
+        libxmss.Proofs.SignerHolds s ∧
+          s.next = next ∧
+            s.key.seed = g.seed ∧
+              s.key.b = g.b ∧
+                libxmss.Proofs.bytes ↑«public» = libxmss.Proofs.bytes ↑s.key.p ++ libxmss.Proofs.bytes ↑s.key.root
 libxmss.Proofs.Signer.new.spec (k : libxmss.scheme.SecretKey) (hk : libxmss.Proofs.Valid k) (next : Aeneas.Std.U64) :
   Aeneas.Std.WP.spec (libxmss.signer.Signer.new k next) fun s =>
     libxmss.Proofs.SignerHolds s ∧ s.key = k ∧ s.next = next
@@ -484,6 +518,7 @@ fields:
   libxmss.Proofs.Lawful.width : ℕ
   libxmss.Proofs.Lawful.width_dvd : self.width ∣ 8
   libxmss.Proofs.Lawful.WIDTH : Aeneas.Std.WP.spec L.WIDTH fun w => ↑w = self.width
+  libxmss.Proofs.Lawful.HOLDS_A_STATE : ∃ b, L.HOLDS_A_STATE = Aeneas.Std.Result.ok b
   libxmss.Proofs.Lawful.lane : S → ℕ → UInt64
   libxmss.Proofs.Lawful.splat : ∀ (x : Aeneas.Std.U64),
       Aeneas.Std.WP.spec (L.splat x) fun r => ∀ k < self.width, self.lane r k = libxmss.Proofs.word x
@@ -519,7 +554,8 @@ fields:
         ∀ k < self.width, self.lane r k = self.lane a k ^^^ ~~~self.lane b k &&& self.lane c k
 constructor:
   libxmss.Proofs.Lawful.mk {S : Type} {L : libxmss.kernels.Lane S} (width : ℕ) (width_dvd : width ∣ 8)
-    (WIDTH : Aeneas.Std.WP.spec L.WIDTH fun w => ↑w = width) (lane : S → ℕ → UInt64)
+    (WIDTH : Aeneas.Std.WP.spec L.WIDTH fun w => ↑w = width)
+    (HOLDS_A_STATE : ∃ b, L.HOLDS_A_STATE = Aeneas.Std.Result.ok b) (lane : S → ℕ → UInt64)
     (splat :
       ∀ (x : Aeneas.Std.U64), Aeneas.Std.WP.spec (L.splat x) fun r => ∀ k < width, lane r k = libxmss.Proofs.word x)
     (load :
@@ -561,41 +597,43 @@ constructor libxmss.Proofs.Lawful.mk : {S : Type} →
     (width : ℕ) →
       width ∣ 8 →
         (Aeneas.Std.WP.spec L.WIDTH fun w => ↑w = width) →
-          (lane : S → ℕ → UInt64) →
-            (∀ (x : Aeneas.Std.U64),
-                Aeneas.Std.WP.spec (L.splat x) fun r => ∀ k < width, lane r k = libxmss.Proofs.word x) →
-              (∀ (x : Aeneas.Std.Slice Aeneas.Std.U64) (i : Aeneas.Std.Usize),
-                  ↑i + width ≤ x.length →
-                    Aeneas.Std.WP.spec (L.load x i) fun r =>
-                      ∀ k < width, lane r k = libxmss.Proofs.word (↑x)[↑i + k]!) →
-                (∀ (a : S) (k : Aeneas.Std.Usize),
-                    ↑k < width → Aeneas.Std.WP.spec (L.get a k) fun r => libxmss.Proofs.word r = lane a ↑k) →
-                  (∀ (a : S) (n : Aeneas.Std.U32),
-                      ↑n < 64 →
-                        Aeneas.Std.WP.spec (L.shl a n) fun r => ∀ k < width, lane r k = lane a k <<< (↑n).toUInt64) →
+          (∃ b, L.HOLDS_A_STATE = Aeneas.Std.Result.ok b) →
+            (lane : S → ℕ → UInt64) →
+              (∀ (x : Aeneas.Std.U64),
+                  Aeneas.Std.WP.spec (L.splat x) fun r => ∀ k < width, lane r k = libxmss.Proofs.word x) →
+                (∀ (x : Aeneas.Std.Slice Aeneas.Std.U64) (i : Aeneas.Std.Usize),
+                    ↑i + width ≤ x.length →
+                      Aeneas.Std.WP.spec (L.load x i) fun r =>
+                        ∀ k < width, lane r k = libxmss.Proofs.word (↑x)[↑i + k]!) →
+                  (∀ (a : S) (k : Aeneas.Std.Usize),
+                      ↑k < width → Aeneas.Std.WP.spec (L.get a k) fun r => libxmss.Proofs.word r = lane a ↑k) →
                     (∀ (a : S) (n : Aeneas.Std.U32),
                         ↑n < 64 →
-                          Aeneas.Std.WP.spec (L.shr a n) fun r => ∀ k < width, lane r k = lane a k >>> (↑n).toUInt64) →
-                      (∀ (a b : S),
-                          Aeneas.Std.WP.spec (L.xor a b) fun r => ∀ k < width, lane r k = lane a k ^^^ lane b k) →
-                        (∀ (a b c : S),
-                            Aeneas.Std.WP.spec (L.xor3 a b c) fun r =>
-                              ∀ k < width, lane r k = lane a k ^^^ lane b k ^^^ lane c k) →
-                          (∀ (a b : S),
-                              Aeneas.Std.WP.spec (L.xor_rotated a b) fun r =>
-                                ∀ k < width, lane r k = lane a k ^^^ leanXMSS.Keccak.rot (lane b k) 1) →
-                            (∀ (l r : Aeneas.Std.I32) (n : ℕ),
-                                ↑l = ↑n →
-                                  ↑r = 64 - ↑n →
-                                    0 < n →
-                                      n < 64 →
-                                        ∀ (a b : S),
-                                          Aeneas.Std.WP.spec (L.xor_rotate l r a b) fun x =>
-                                            ∀ k < width, lane x k = leanXMSS.Keccak.rot (lane a k ^^^ lane b k) n) →
-                              (∀ (a b c : S),
-                                  Aeneas.Std.WP.spec (L.chi a b c) fun r =>
-                                    ∀ k < width, lane r k = lane a k ^^^ ~~~lane b k &&& lane c k) →
-                                libxmss.Proofs.Lawful L
+                          Aeneas.Std.WP.spec (L.shl a n) fun r => ∀ k < width, lane r k = lane a k <<< (↑n).toUInt64) →
+                      (∀ (a : S) (n : Aeneas.Std.U32),
+                          ↑n < 64 →
+                            Aeneas.Std.WP.spec (L.shr a n) fun r =>
+                              ∀ k < width, lane r k = lane a k >>> (↑n).toUInt64) →
+                        (∀ (a b : S),
+                            Aeneas.Std.WP.spec (L.xor a b) fun r => ∀ k < width, lane r k = lane a k ^^^ lane b k) →
+                          (∀ (a b c : S),
+                              Aeneas.Std.WP.spec (L.xor3 a b c) fun r =>
+                                ∀ k < width, lane r k = lane a k ^^^ lane b k ^^^ lane c k) →
+                            (∀ (a b : S),
+                                Aeneas.Std.WP.spec (L.xor_rotated a b) fun r =>
+                                  ∀ k < width, lane r k = lane a k ^^^ leanXMSS.Keccak.rot (lane b k) 1) →
+                              (∀ (l r : Aeneas.Std.I32) (n : ℕ),
+                                  ↑l = ↑n →
+                                    ↑r = 64 - ↑n →
+                                      0 < n →
+                                        n < 64 →
+                                          ∀ (a b : S),
+                                            Aeneas.Std.WP.spec (L.xor_rotate l r a b) fun x =>
+                                              ∀ k < width, lane x k = leanXMSS.Keccak.rot (lane a k ^^^ lane b k) n) →
+                                (∀ (a b c : S),
+                                    Aeneas.Std.WP.spec (L.chi a b c) fun r =>
+                                      ∀ k < width, lane r k = lane a k ^^^ ~~~lane b k &&& lane c k) →
+                                  libxmss.Proofs.Lawful L
 @[reducible] def libxmss.Proofs.Lawful.width : {S : Type} →
   {L : libxmss.kernels.Lane S} → libxmss.Proofs.Lawful L → ℕ :=
 fun S L self => self.1
@@ -606,7 +644,7 @@ def libxmss.Proofs.Lawful.state : {S : Type} →
 fun {S} [Inhabited S] {L} K a k => Vector.ofFn fun i => K.lane (↑a)[↑i]! k
 @[reducible] def libxmss.Proofs.Lawful.lane : {S : Type} →
   {L : libxmss.kernels.Lane S} → libxmss.Proofs.Lawful L → S → ℕ → UInt64 :=
-fun S L self => self.4
+fun S L self => self.5
 @[reducible] def libxmss.Proofs.Hashes : Type :=
 Aeneas.Std.alloc.vec.Vec (Aeneas.Std.Array Aeneas.Std.U8 20#usize)
 def libxmss.Proofs.FirstRight : Aeneas.Std.Array Aeneas.Std.U8 32#usize →
@@ -922,6 +960,16 @@ fun {motive} t sign signAgain =>
   libxmss.Proofs.Call.rec (motive := fun t => (Nat.hasNotBit 12 t.ctorIdx → motive t) → motive t)
     (fun e «else» => «else» ⋯) (fun n «else» => «else» ⋯) (fun e m «else» => sign e m) (fun e m «else» => signAgain e m)
     t
+structure libxmss.Proofs.KeygenOk (g : libxmss.signer.Keygen) : Prop
+number of parameters: 1
+fields:
+  libxmss.Proofs.KeygenOk.b_le : ↑g.b ≤ 32
+  libxmss.Proofs.KeygenOk.count : (↑g.nodes).length ≤ 2 ^ (↑g.b - min 10 ↑g.b)
+constructor:
+  libxmss.Proofs.KeygenOk.mk {g : libxmss.signer.Keygen} (b_le : ↑g.b ≤ 32)
+    (count : (↑g.nodes).length ≤ 2 ^ (↑g.b - min 10 ↑g.b)) : libxmss.Proofs.KeygenOk g
+constructor libxmss.Proofs.KeygenOk.mk : ∀ {g : libxmss.signer.Keygen},
+  ↑g.b ≤ 32 → (↑g.nodes).length ≤ 2 ^ (↑g.b - min 10 ↑g.b) → libxmss.Proofs.KeygenOk g
 def libxmss.Proofs.Vrf.pyNode : LeanVrf.Bytes → ℕ → ℕ → LeanVrf.Bytes :=
 fun seed x x_1 => Nat.brecOn (motive := fun x => ℕ → LeanVrf.Bytes) x (libxmss.Proofs.Vrf.pyNode._f seed) x_1
 @[reducible] def libxmss.Proofs.Vrf.pyNode._f : LeanVrf.Bytes →

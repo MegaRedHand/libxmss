@@ -4,6 +4,7 @@ import Libxmss.Proofs.Signer.Calls
 import Libxmss.Proofs.Signer.Correct
 import Libxmss.Proofs.Signer.Keygen
 import Libxmss.Proofs.Signer.Made
+import Libxmss.Proofs.Signer.Registered
 import Libxmss.Proofs.Signer.Restart
 import Libxmss.Proofs.Signer.Verify
 import Libxmss.Proofs.Verify

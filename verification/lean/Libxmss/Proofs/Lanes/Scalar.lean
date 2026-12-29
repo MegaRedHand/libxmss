@@ -31,6 +31,7 @@ def scalarLawful : Lawful U64.Insts.LibxmssKernelsLane where
   width := 1
   width_dvd := by decide
   WIDTH := by simp [U64.Insts.LibxmssKernelsLane.WIDTH]
+  HOLDS_A_STATE := ⟨_, rfl⟩
   lane x _ := word x
   splat x := by simp [U64.Insts.LibxmssKernelsLane.splat]
   load x i h := by

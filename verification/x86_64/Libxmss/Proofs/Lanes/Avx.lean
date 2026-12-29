@@ -141,6 +141,7 @@ def avx2Lawful : Lawful __m256i.Insts.LibxmssKernelsLane where
   width := 4
   width_dvd := by decide
   WIDTH := by simp [__m256i.Insts.LibxmssKernelsLane.WIDTH]
+  HOLDS_A_STATE := ⟨_, rfl⟩
   lane r k := word (r.lane (Fin.ofNat 4 k))
   splat x := by
     simp only [__m256i.Insts.LibxmssKernelsLane.splat, lift, bind_ok,
@@ -199,6 +200,7 @@ def avx512Lawful : Lawful __m512i.Insts.LibxmssKernelsLane where
   width := 8
   width_dvd := by decide
   WIDTH := by simp [__m512i.Insts.LibxmssKernelsLane.WIDTH]
+  HOLDS_A_STATE := ⟨_, rfl⟩
   lane r k := word (r.lane (Fin.ofNat 8 k))
   splat x := by
     simp only [__m512i.Insts.LibxmssKernelsLane.splat, lift, bind_ok,

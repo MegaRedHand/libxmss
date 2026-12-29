@@ -10,6 +10,7 @@ use crate::wots::{Digits, VALUES_LEN};
 
 impl Lane for uint64x2_t {
     const WIDTH: usize = 2;
+    const HOLDS_A_STATE: bool = true;
 
     #[inline(always)]
     fn splat(x: u64) -> Self {

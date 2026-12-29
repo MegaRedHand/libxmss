@@ -17,6 +17,8 @@ structure Lawful {S : Type} (L : kernels.Lane S) where
   /-- 1, 2, 4 or 8 lanes. -/
   width_dvd : width ∣ 8
   WIDTH : L.WIDTH ⦃ w => w.val = width ⦄
+  /-- It chooses between two ways to do the same. -/
+  HOLDS_A_STATE : ∃ b, L.HOLDS_A_STATE = ok b
   /-- Lane `k` of a register, for `k < width`. -/
   lane : S → ℕ → UInt64
   splat (x : Std.U64) : L.splat x ⦃ r => ∀ k < width, lane r k = word x ⦄

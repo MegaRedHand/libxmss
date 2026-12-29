@@ -42,6 +42,7 @@ def neonLawful : Lawful uint64x2_t.Insts.LibxmssKernelsLane where
   width := 2
   width_dvd := by decide
   WIDTH := by simp [uint64x2_t.Insts.LibxmssKernelsLane.WIDTH]
+  HOLDS_A_STATE := ⟨_, rfl⟩
   lane x k := if k = 0 then word x.lane0 else word x.lane1
   splat x := by simp [uint64x2_t.Insts.LibxmssKernelsLane.splat,
     arm_shared.neon.generated.vdupq_n_u64]

@@ -42,15 +42,14 @@ private theorem chain_words
   rw [blockWords_eq _ _ (by simp)]
   rfl
 
-/-- `chain_step` hashes a state that holds the message of a chain step. -/
-theorem chain_step_block (p v : Array S 3#usize) (e i j : S) (Q : Array S 3#usize → Prop)
-    (hQ : ∀ a : Array S 25#usize, (∀ k < K.width, ∀ (P x : Bytes) (e' i' j' : ℕ),
+/-- The state that a chain step hashes holds its message. -/
+theorem chain_block.spec (p v : Array S 3#usize) (e i j : S) :
+    lanes.chain_block L p e i j v ⦃ a => ∀ k < K.width, ∀ (P x : Bytes) (e' i' j' : ℕ),
       K.Holds p k P → K.Holds v k x →
       K.lane e k = field e' → K.lane i k = field i' → K.lane j k = field j' →
-      a.val.map (K.lane · k) = blockWords 0x01 (P ++ Spec.adrs Spec.CHAIN e' i' j' ++ x)) →
-      lanes.hash L a ⦃ Q ⦄) :
-    lanes.chain_step L p e i j v ⦃ Q ⦄ := by
-  unfold lanes.chain_step
+      a.val.map (K.lane · k) =
+        blockWords 0x01 (P ++ Spec.adrs Spec.CHAIN e' i' j' ++ x) ⦄ := by
+  unfold lanes.chain_block
   simp (disch := simp) only [lift, bind_ok, index_eq, update_eq, LAST_eq]
   refine WP.spec_bind (K.splat _) fun zero hzero ↦ ?_
   refine WP.spec_bind CHAIN_word fun c hc ↦ ?_
@@ -73,7 +72,8 @@ theorem chain_step_block (p v : Array S 3#usize) (e i j : S) (Q : Array S 3#usiz
   refine WP.spec_bind (K.splat _) fun t21 h21 ↦ ?_
   refine WP.spec_bind (K.xor3 _ _ _) fun t22 h22 ↦ ?_
   refine WP.spec_bind (K.splat _) fun t23 h23 ↦ ?_
-  refine hQ _ fun k hk P x e' i' j' hP hx he hi hj ↦ ?_
+  rw [WP.spec_ok]
+  intro k hk P x e' i' j' hP hx he hi hj
   rw [chain_entries]
   obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19,
     rfl, l0, l1, l2⟩ := value_bytes hP
