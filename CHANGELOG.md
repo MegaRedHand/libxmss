@@ -4,16 +4,16 @@
 
 - `Keygen::finish_registered(public, next_leaf)` gives a signer only if the stored nodes make the registered public
   key. leanVM and eth-xmss-vrf refuse other nodes when they load a key; here the caller had to compare. Four new
-  theorems: it gives the specification's key or none, and also returns from wrong nodes.
-  The stack test found that a first version left the seed on the stack in a build without LTO.
-- Compared with leanVM (`521e2b2`) and eth-xmss-vrf (`26b64d1`), whose security properties we then have, except mainly one:
-  they verify with assembly that has proofs in Lean, outside of their Rust crates, which needs no trust in a
-  compiler. Our proofs also cover keys and signing, but [trust rustc](docs/trust.md).
+  theorems: it gives the specification's key or none, and also returns from wrong nodes. The stack test found that
+  a first version left the seed on the stack in a build without LTO.
+- Compared with leanVM (`521e2b2`) and eth-xmss-vrf (`26b64d1`): that was the one check of theirs that we lacked. One
+  assurance of theirs we still lack: outside of their Rust crates, they verify with assembly that has proofs in Lean,
+  which needs no trust in a compiler. Our proofs also cover keys and signing, but [trust rustc](docs/trust.md).
 - X-072: when key generation hashes two chains in turn, NEON and AVX-512 use the Keccak round from before X-071,
-  which has fewer operations but needs more registers. A leaf on an M3 Pro, the median of 40
-  runs each: 16.90 to 16.55 us. It was 16.42 before X-071, so 0.8% of the 2.9% lost remains. The hashes that wait
-  for each other keep the new round: with the old one, verification and leanVRF were slower. With AVX-512: 4.74 to
-  4.71 us. Nothing else changed.
+  which has fewer operations but needs more registers. A leaf on an M3 Pro, the median of 40 runs each: 16.90 to
+  16.55 us. It was 16.42 before X-071, so 0.8% of the 2.9% lost remains. The hashes that wait for each other keep
+  the new round: with the old one, verification and leanVRF were slower. With AVX-512: 4.74 to 4.71 us. Nothing else
+  changed.
 - X-070: leanVRF, as the module `vrf`: `Keygen`, which can stop, go on and use several threads, `Key`, `verify` and
   `verify_batch`, with every kernel. Proven equal to the specification of X-069, and never to panic, also from
   wrong nodes or a wrong cache. Key generation hashes as many batches of 1,024 secrets at once as the kernel has
