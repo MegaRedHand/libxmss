@@ -2,6 +2,17 @@
 
 Newest first. An answer counts when the owner gave it; its date is here.
 
+## 2026-12-30
+
+- **Still private**, with CI off, until the owner says otherwise.
+- **Memory checks** with Miri, AddressSanitizer and ThreadSanitizer, and a fuzz target for leanVRF.
+- **Vulnerabilities** are reported as for ethlambda and ethrex.
+
+Default chosen by the agent, open to veto:
+
+- **The longest CI jobs** (planted bugs, the second check by Lean's kernel, comparing with the Lean model) run on
+  `main` and on request, not on pull requests.
+
 ## 2026-12-28
 
 - **leanVRF** joins the roadmap, as phase 7: a validator needs a VRF key beside its leanXMSS key.
@@ -31,7 +42,7 @@ Defaults chosen by the agent, open to veto:
   scheme is still being audited and may change.
 - **Kernels** use Rust intrinsics, not assembly.
 - **`Keygen::finish(next_leaf)`** takes where to go on signing, so that a restart cannot forget it. It
-  always started at 0 before, which an independent review found to invite leaf reuse.
+  always started at 0 before, which an internal review found to invite leaf reuse.
 - **`Keygen::finish_registered(public, next_leaf)`** gives a signer only if the nodes make the registered
   key. leanVM and eth-xmss-vrf refuse other nodes when they load a key, and here the caller had to compare.
 - **Public API:** `signer` and `scheme`. The other modules are public for the tests only, and hidden.

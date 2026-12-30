@@ -2,9 +2,18 @@
 
 ## Unreleased
 
+- Ready to go public: [a security policy](.github/SECURITY.md), and a CI workflow split into jobs that can finish. It is
+  still off, and has never run.
+- `make memory-checks`: Miri, AddressSanitizer, ThreadSanitizer and a minute of each fuzz target, with a new one for
+  leanVRF. They find nothing, and each finds a bug planted for it. Miri now also runs the wiping, which its example
+  never did.
+- `Keygen.advance.any`: `advance` returns also from wrong nodes, which G1 claimed and no theorem said. An internal
+  review found it, and that the README claimed too much about threads and said too little about using keys safely.
+- `Refused` is an `Error`.
 - `Keygen::finish_registered(public, next_leaf)` gives a signer only if the stored nodes make the registered public
   key. leanVM and eth-xmss-vrf refuse other nodes when they load a key; here the caller had to compare. Four new
-  theorems: it gives the specification's key or none, and also returns from wrong nodes. The stack test found that
+  theorems: from right nodes it gives the specification's key or none, and from wrong ones it returns, with the
+  registered key or none. The stack test found that
   a first version left the seed on the stack in a build without LTO.
 - Compared with leanVM (`521e2b2`) and eth-xmss-vrf (`26b64d1`): that was the one check of theirs that we lacked. One
   assurance of theirs we still lack: outside of their Rust crates, they verify with assembly that has proofs in Lean,
@@ -18,7 +27,7 @@
   `verify_batch`, with every kernel. Proven equal to the specification of X-069, and never to panic, also from
   wrong nodes or a wrong cache. Key generation hashes as many batches of 1,024 secrets at once as the kernel has
   lanes, and keeps only the nodes that wait for their sibling. The [README](README.md#speed) has the times:
-  1.4 to 3.7 times as fast as leanVM. Reviewed independently, tested with AVX2 and AVX-512 on real CPUs, and Miri
+  1.4 to 3.7 times as fast as leanVM. Reviewed internally, tested with AVX2 and AVX-512 on real CPUs, and Miri
   finds nothing.
 - The planted bugs for leanVRF found one gap in the tests: nothing tried a proof that is too long.
 - Each thread zeroes its stack in one place, `on_threads`.
@@ -26,7 +35,7 @@
 - X-069: a specification of leanVRF in Lean, the one of eth-xmss-vrf at `26b64d1`. Its secrets, root and proofs
   over all slots are proven equal to the official Python (consensus-specs `94a7e43`), written again in Lean.
   leanVM, the official Python and the Lean agree on 13 keys, 37 proofs and 99 verdicts (`make vrf-vectors`).
-  Reviewed independently.
+  Reviewed internally.
 - X-071: the Keccak round of the engine works on one row at a time and goes back and forth between two states,
   which needs fewer registers. The AVX2 kernel also asks for BMI1 and BMI2; without them, a CPU gets the scalar
   one. Before and after, one thread:

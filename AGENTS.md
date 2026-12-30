@@ -9,8 +9,8 @@
    [CHANGELOG.md](CHANGELOG.md), and the task's row removed from the roadmap.
 6. Run `cargo fmt`, `cargo clippy`, `cargo test --release`, and for proven code `make -C verification
    extract check-model proofs`, after `make -C verification statements` if a statement changed on
-   purpose. CI is off, so nothing else will. Commit to `main`, and report what was checked and what
-   was not.
+   purpose, and `make -C verification memory-checks` for `unsafe` or threads. CI is off, so nothing else will.
+   Commit to `main`, and report what was checked and what was not.
 
 Scope, the public API, the trusted base and the spec pin are the owner's decisions. Bring options
 and a recommendation, and record the answer in [docs/decisions.md](docs/decisions.md).

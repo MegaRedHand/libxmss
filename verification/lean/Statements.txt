@@ -119,6 +119,11 @@ libxmss.Proofs.Keygen.new.ok (seed : Aeneas.Std.Array Aeneas.Std.U8 32#usize) (b
   (l : libxmss.Proofs.Hashes) :
   Aeneas.Std.WP.spec (libxmss.signer.Keygen.new seed b l) fun o =>
     ∀ (g : libxmss.signer.Keygen), o = some g → libxmss.Proofs.KeygenOk g
+libxmss.Proofs.Keygen.advance.any (g : libxmss.signer.Keygen) (hg : libxmss.Proofs.KeygenOk g)
+  (count threads : Aeneas.Std.Usize) (hp : ↑threads ≤ 1 ∨ libxmss.Proofs.ParallelRoots) :
+  Aeneas.Std.WP.spec (g.advance count threads) fun g' =>
+    libxmss.Proofs.KeygenOk g' ∧
+      g'.seed = g.seed ∧ g'.b = g.b ∧ (↑g'.nodes).length = min ((↑g.nodes).length + ↑count) (2 ^ (↑g.b - min 10 ↑g.b))
 libxmss.Proofs.Keygen.finish.any (g : libxmss.signer.Keygen) (hg : libxmss.Proofs.KeygenOk g) (next : Aeneas.Std.U64) :
   Aeneas.Std.WP.spec (g.finish next) fun o =>
     if (↑g.nodes).length = 2 ^ (↑g.b - min 10 ↑g.b) then

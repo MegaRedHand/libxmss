@@ -532,13 +532,16 @@ def copy_checkout(copy):
             shutil.copytree(lake / "build", copy / project / ".lake/build")
 
 
-def main(names):
+def main(names, part=0, parts=1):
+    """All bugs, or only the ones at `part`, `part + parts`..."""
     missed = 0
     with tempfile.TemporaryDirectory() as folder:
         copy = pathlib.Path(folder)
         copy_checkout(copy)
         for name in names or groups():
             for check, bugs in groups()[name]:
+                if not (bugs := bugs[part::parts]):
+                    continue
                 tried, passes, out = check(copy)
                 if not (tried and passes):
                     sys.exit(f"{out[-4000:]}\n{name}: the check does not pass without any bug")
@@ -564,4 +567,10 @@ def main(names):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    names = sys.argv[1:]
+    part, parts = 1, 1
+    if names and names[-1].startswith("--part="):  # --part=2/4: the second quarter
+        part, parts = map(int, names.pop().removeprefix("--part=").split("/"))
+        if not 1 <= part <= parts:
+            sys.exit("--part=I/N needs 1 <= I <= N")
+    main(names, part - 1, parts)

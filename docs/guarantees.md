@@ -6,12 +6,15 @@ specification of leanVRF ([what it is](trust.md#the-specification-of-leanvrf)).
 
 | ID | Guarantee | Checked by |
 |---|---|---|
-| G1 | **No panic.** Every operation returns, on every input. | theorem |
+| G1 | **No panic.** Every operation returns, on every input. | theorem, with one thread |
 | G2 | **Same outputs as the spec.** For every input, Rust and the spec return the same bytes, or both refuse. | theorem |
 | G3 | **Least nonce.** `sign` uses the first nonce the spec accepts. | theorem, part of G2 |
 | G4 | **Deterministic signing.** For one key, the same message and leaf always give the same signature, however many times and in whatever order `sign` is called. | theorem |
 | G5 | **One answer everywhere.** The output does not depend on the kernel, the lane count, the number of threads or what is cached. | theorem; the thread code is tested |
 | G6 | **One signature for each leaf.** `Signer::sign` never signs at a leaf that signed before, also after a restart, if the last `next_leaf` was stored. | theorem |
+
+With more than one thread, G1 to G6 assume that the thread code returns what one thread would. That is
+[113 lines](trust.md#assumed-by-a-theorem), which are tested.
 
 They hold for the simple code (`scheme`) and for the fast one (`signer`, `vrf`) with every kernel: scalar,
 NEON with SHA3, AVX2 and AVX-512. The theorems are in `verification/lean/Libxmss/Proofs/`:
@@ -21,13 +24,19 @@ NEON with SHA3, AVX2 and AVX-512. The theorems are in `verification/lean/Libxmss
 | `scheme::{keygen, sign, verify}` | `keygen.spec`, `sign.spec`, `verify.spec`, `signAll.spec`, `signAll.deterministic` |
 | `signer::verify`, `verify_batch` | `signer.verify.spec`, `signer.verify_batch.spec` |
 | `signer::Keygen` | `Keygen.start.spec`, `new.spec`, `resume.spec`, `advance.spec`, `finish.spec`: stopped and resumed anywhere, it makes the specification's key. `Keygen.restart`: a key made again from its stored nodes and `next_leaf` goes on signing, with G6 over both runs |
-| `signer::Keygen::finish_registered` | `Keygen.finish_registered.spec`: the signer of the specification's key, if all its nodes are there and the public key is its own, and none otherwise. `finish_registered.any`: from any nodes that `Keygen::new` took, also wrong ones, it returns, and a signer that it gives signs under the registered public key. `Keygen.finish.any`: `finish` returns too |
+| `signer::Keygen::finish_registered` | `Keygen.finish_registered.spec`: the signer of the specification's key, if all its nodes are there and the public key is its own, and none otherwise. `finish_registered.any`: from any nodes that `Keygen::new` took, also wrong ones, it returns, and a signer that it gives has the registered public key. `Keygen.advance.any`, `finish.any`: `advance` and `finish` return too |
 | `signer::Signer` | `signerAll.spec`: any sequence of calls gives the specification's signatures. `signerAll.once` and `restart`: G6. `signerAll.deterministic`: G4. `signerAll.correct`: `signer::verify` accepts them all |
 | `vrf::verify`, `verify_batch` | `Vrf.verify.spec`, `Vrf.verify_batch.spec`: for any bytes and every 64-bit slot |
 | `vrf::Keygen` | `Vrf.Keygen.makes_key`: from any seed and range of slots, any steps that make all the nodes, on any numbers of threads and with a restart after any of them, give the key |
 | `vrf::Key` | `Vrf.Key.root_spec`: its root is the specification's. `Vrf.keyAll.spec`: in any sequence of `prove`, `prepare` and of writing and reading the cache, each proof is the specification's, and only the slots outside of the range have none. `Vrf.Key.prove.verifies`: `verify` accepts them |
 | `vrf::Key::from_bytes` | `Vrf.Key.from_bytes.spec`: takes any bytes; gives back the key whose cache it reads; any key that it gives has the root it was given, and valid proofs of its first and last slot |
 | The same, after `vrf::Keygen::new` took wrong nodes | `Vrf.Keygen.new.ok`, `advance.any`, `finish.any`, `Vrf.Key.root.spec`, `prove.any`, `prepare.spec`, `to_bytes.any`: every call returns. The root is then another one, unless there is a collision |
+
+## Stored nodes that are wrong
+
+`Keygen::finish_registered` compares the public key, and so the root of the nodes. No theorem says that its signatures
+then verify: nodes other than the key's under the same root are a collision of Keccak-256. With such nodes a
+signature is wrong, but `verify` refuses it.
 
 ## A cache of leanVRF from somebody else
 

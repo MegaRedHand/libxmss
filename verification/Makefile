@@ -17,6 +17,9 @@
 #                  on ../crates/xmss/tests/vectors/vrf.txt. It downloads the official one
 #   make test-scripts
 #                  tests the scripts of these checks
+#   make memory-checks
+#                  Miri, AddressSanitizer, ThreadSanitizer and a minute of each fuzz target: see
+#                  ../tools/memory-checks.sh
 #   make proofs    builds the proofs about both models, and checks the axioms and the statements of the
 #                  main theorems. PROJECTS=lean or PROJECTS=.x86_64 for one of them
 #   make statements
@@ -40,7 +43,7 @@ assemble-x86_64:
 	./scripts/assemble_x86_64.sh
 
 .PHONY: vrf-vectors assemble-x86_64 instructions kraken-crosscheck extract extract-aarch64 extract-x86_64 check-model \
-  proofs statements recheck difftest planted-bugs test-scripts clean
+  proofs statements recheck difftest planted-bugs memory-checks test-scripts clean
 
 # The code that is not translated, and why, is in lean/Libxmss/Code/FunsExternal.lean.
 START := keccak::keccak_f scheme::keygen scheme::sign scheme::verify signer vrf
@@ -123,6 +126,9 @@ vrf-vectors:
 
 planted-bugs:
 	python3 -I scripts/planted_bugs.py
+
+memory-checks:
+	../tools/memory-checks.sh
 
 test-scripts:
 	python3 -I -B -m unittest discover -s scripts -p 'test_*.py'

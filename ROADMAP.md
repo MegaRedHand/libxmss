@@ -15,10 +15,9 @@ path is proven in Lean to return exactly what the
 
 - **Done:** phases 1 to 5, and 7 ([results](#phase-gates)).
 - **Now:** nothing. X-051 and X-068, the rest of phase 6, need this repository to be public.
+- **Waiting for the owner:** going public. Everything else for it is ready.
 - **X-068:** done on a local branch of `orb-devnet-1`: same keys, signatures and key files as leanVM, and
-  its tests pass. It cannot be pushed while this repository is private. `pq-devnet-5` first needs leanVM
-  0.26. A signer keeps 48 KiB for each key, which may be too much for thousands of validators.
-- **Waiting for the owner:** going public.
+  its tests pass. It cannot be pushed while this repository is private. `pq-devnet-5` first needs leanVM 0.26. A signer keeps 48 KiB for each key, which may be too much for thousands of validators.
 
 ## Priorities
 
@@ -34,20 +33,20 @@ In this order. A lower one waits when it conflicts with a higher one.
 1. **Done-when first.** Each task has a check that fails before the work and passes after it. For a
    proof, that is the theorem statement.
 2. **Small commits, straight to `main`.** Each names its task ID, and leaves the tests and the
-   proofs passing. This changes when the repository goes public.
+   proofs passing.
 3. **Every guarantee has something that fails if it breaks**: a theorem, a test or a planted bug,
    listed in [docs/guarantees.md](docs/guarantees.md).
 4. **The model tracks the code.** A commit that changes proven Rust also regenerates the Aeneas
-   model and updates the proof. CI is off while the repository is private, so whoever commits runs
-   the checks and says which ones ran.
+   model and updates the proof. Whoever commits runs the checks
+   first and says which ones ran.
 5. **No `sorry`, no new axiom.** Only `propext`, `Classical.choice` and `Quot.sound`.
 6. **Speed claims need numbers**: before and after, the CPU, the command and an idle machine. An
    optimization that shows no gain is not merged.
 7. **The spec is pinned.** Moving the pin is a task of its own, and lists what changed.
 8. **The owner decides** scope, the public API, the trusted base and the spec pin. Agents bring
    options and a recommendation. Answers are recorded with their date.
-9. **Reviewed independently.** Changes to proven statements, kernels or signing state get a review
-   from someone who has not seen the author's conclusions.
+9. **Reviewed internally.** Changes to proven statements, kernels or signing state get a review by
+   an AI agent that has not seen the author's conclusions. Nobody outside the project has reviewed anything yet.
 10. **Phase gate.** At the end of each phase, check its exit criteria one by one, record the result
     here, and confirm that the next phase is still the right one before starting it.
 
@@ -68,13 +67,13 @@ In this order. A lower one waits when it conflicts with a higher one.
 - **Phase 1, 2026-12-24: passed.** `keccak_f.spec` proves the scalar permutation equal to the
   specification's for every state, with only the three standard axioms. Aeneas translated the Rust
   with no hand edits and no external models. A planted wrong rotation, a `sorry` and a stale model
-  each made the checks fail. An independent review found
+  each made the checks fail. An internal review found
   the statements sound, and three gaps in the checks: X-061, X-062 and X-067.
 - **Phase 2, 2026-12-24: passed.** The spec's vectors pass, signatures byte for byte. leanVM agrees
   on 45 random keys and signatures and on 9,000 verdicts, most on damaged signatures. The spec's
   Python signer agrees on 3 keys and signatures (`tools/cross-check`). The next phase is still the
   right one: the statements of phase 3 already type-check against the spec.
-- **Independent review of the engine's statements, 2026-12-24.** It found the theorems sound, and four
+- **Internal review of the engine's statements, 2026-12-24.** It found the theorems sound, and four
   faults around them, all fixed: `Keygen::finish` always started at leaf 0, so a restart could reuse
   leaves; an internal verifier accepted more claims than it has lanes; key generation went on from the
   nodes of another key; and several threads panicked where none can start.
@@ -98,7 +97,7 @@ In this order. A lower one waits when it conflicts with a higher one.
 - **Phase 7, 2026-12-28: passed.** `vrf` gives the roots, proofs and caches of leanVM on 13 keys, 37 proofs and 99
   verdicts, and is proven equal to the Lean specification for every seed, range of slots and input. Threads are
   assumed to return what one does, and tested. On one thread it is faster than leanVM and eth-xmss-vrf at every
-  operation, on Arm, AVX2 and AVX-512 ([numbers](README.md#speed)). An independent review found no fault in the
+  operation, on Arm, AVX2 and AVX-512 ([numbers](README.md#speed)). An internal review found no fault in the
   Rust. It found that the theorems said too little about a cache from somebody else and about a key generation
   that goes on from wrong nodes; both are proven now. The next work is what is left of phase 6.
 

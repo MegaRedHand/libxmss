@@ -13,6 +13,7 @@
 
 #[doc(hidden)]
 pub mod dispatch;
+mod error;
 #[doc(hidden)]
 pub mod hash;
 #[doc(hidden)]

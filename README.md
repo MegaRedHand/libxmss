@@ -4,9 +4,9 @@
 possible and proven in Lean to return exactly what the specification returns.
 
 > [!WARNING]
-> Early development. Every operation is proven equal to the specification for every input, but nobody
-> outside the project has reviewed it, and the leanXMSS scheme itself is still being audited. Do not
-> use this.
+> Early development: do not use this to protect anything. Every operation is proven equal to the specification, but
+> nobody outside the project has reviewed the code or the proofs, and the leanXMSS scheme itself is still being
+> audited.
 
 leanXMSS is the hash-based, post-quantum signature scheme planned for Ethereum's consensus layer.
 Its keys are **stateful**: each of a key's leaves may sign only one message, ever.
@@ -22,23 +22,39 @@ use libxmss::signer::{Keygen, verify};
 let mut keygen = Keygen::new(&seed, 18, Vec::new()).unwrap(); // 2^18 leaves
 keygen.advance(usize::MAX, threads);
 let nodes = keygen.nodes().to_vec(); // not secret: with them, this need not be done again
-let (public, mut signer) = keygen.finish(0).unwrap();
-// after a restart, from the stored nodes: keygen.finish_registered(&public, stored)
+let (public, mut signer) = keygen.finish(0).unwrap(); // 0: no leaf is used yet
 
 let signature = signer.sign(leaf, &message)?; // refuses a leaf that is used already
 store(signer.next_leaf()); // before the signature leaves the machine
 assert!(verify(&public, &message, &signature));
+
+// after a restart:
+let keygen = Keygen::new(&seed, 18, nodes).unwrap();
+let mut signer = keygen.finish_registered(&public, stored_next_leaf).unwrap(); // refuses the nodes of another key
 ```
+
+### Using keys safely
+
+**Two messages signed at one leaf let anybody forge signatures.** `Signer` refuses a leaf that it knows is used, but
+it only knows what you tell it:
+
+- Store `next_leaf()` durably, synced to disk, before the signature leaves the machine, and give it back after a restart.
+- Never go on from an old copy of it: a restored backup or a virtual machine's snapshot has a stale one.
+- Use a key in one place at a time. Two running copies sign at the same leaves.
+- One seed makes one key. Never use a seed again, neither with another number of leaves nor for leanVRF.
+- `scheme::sign` and `sign_again_at_used_leaf` do not check whether the leaf is used.
+
+What handles a secret needs 128 KiB of free stack, which it zeroes.
 
 leanVRF works the same way, but its keys have no state:
 
 ```rust
 use libxmss::vrf::{Key, Keygen, verify};
 
-let mut keygen = Keygen::new(&seed, 0, u32::MAX, Vec::new()).unwrap(); // every slot
+let mut keygen = Keygen::new(&vrf_seed, 0, u32::MAX, Vec::new()).unwrap(); // every slot
 keygen.advance(usize::MAX, threads);
 let mut key = keygen.finish().unwrap();
-let (root, cache) = (key.root(), key.to_bytes()); // Key::from_bytes(&seed, &root, &cache) is fast
+let (root, cache) = (key.root(), key.to_bytes()); // Key::from_bytes(&vrf_seed, &root, &cache) is fast
 
 let proof = key.prove(slot).unwrap(); // its first 40 bytes are the secret
 assert!(verify(&root, slot.into(), &proof));
@@ -51,8 +67,11 @@ as in [libssz](https://github.com/lambdaclass/libssz), and compared with the spe
 
 - key generation, signing and verification never panic, and return what the specification returns;
 - signing the same message at the same leaf always gives the same signature;
-- the result does not depend on the CPU, the number of threads or what is cached;
+- the result does not depend on the CPU or on what is cached;
 - the same holds for leanVRF's keys, proofs and verification.
+
+With more than one thread, the proofs assume that the 113 lines of thread code return what one thread would. That is
+tested, not proven.
 
 [docs/guarantees.md](docs/guarantees.md) has the exact list and its checks, and
 [docs/trust.md](docs/trust.md) what must be trusted.
@@ -92,7 +111,8 @@ times as long as libxmss each takes.
 | Verification, in batches of 64 | **15.2 µs** | 26.4 µs (1.7x) | 39.1 µs (2.6x) |
 
 Signing is so much faster mostly because a `Signer` keeps the 1,024 leaves around the next one, which the
-others hash again for each signature. The others have no verification in batches.
+others hash again for each signature. The first signature in each 1,024 leaves hashes them too, which these times
+leave out: about 5 ms more on the 9700X and 17 ms on the M3 Pro. The others have no verification in batches.
 
 **leanVRF**
 
@@ -175,14 +195,16 @@ cargo test                     # needs only Rust
 make -C verification proofs       # checks the proofs; needs Lean, through elan
 make -C verification extract      # regenerates the Lean models; needs Charon and Aeneas
 make -C verification check-model  # fails if the committed model is stale; needs the same
+make -C verification memory-checks # Miri, sanitizers and fuzzing; needs a nightly Rust and cargo-fuzz
 ```
 
 The first `make proofs` needs `lake exe cache get` in `verification/lean`, to download Mathlib's
 build. Charon and Aeneas come from the Aeneas release `nightly-2026.12.24-e70d34e`; pass their paths
 as `CHARON=` and `AENEAS=`.
 
-Contributors start at [AGENTS.md](AGENTS.md).
+Contributors start at [AGENTS.md](AGENTS.md). Vulnerabilities: [SECURITY.md](.github/SECURITY.md).
 
 ## License
 
 Dual-licensed under [MIT](./LICENSE-MIT) or [Apache-2.0](./LICENSE-APACHE), at your option.
+`verification/scripts/recheck.lean` comes from Lean and is under Apache-2.0 only.

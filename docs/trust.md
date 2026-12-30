@@ -49,7 +49,7 @@ The official one is the Python of consensus-specs (`specs/izar`). Ours is in Lea
 - **Over a range of slots**, tests. The official specification has no such trees: they are leanVM's, for test
   networks, with another root. `make vrf-vectors` compares leanVM, the Lean and the official functions, to
   which it adds leanVM's rule for the nodes above no slot of the range.
-- An independent review read the three side by side. A later change of the official one goes unnoticed: the
+- An internal review, by an AI agent, read the three side by side. A later change of the official one goes unnoticed: the
   check pins a commit.
 
 What it says, and one may not expect:
@@ -70,8 +70,10 @@ The library denies it except in these places, none of which a theorem covers:
   and `available`, which ask the CPU, make such an engine.
 - `wipe.rs`: the volatile writes that zero a secret, and the stack that an operation used.
 
-Miri runs the scalar, AVX2 and AVX-512 engines and finds no undefined behaviour. It lacks one of the
-Arm intrinsics, so it does not run the Arm one.
+`make memory-checks` looks for undefined behaviour and finds none. Miri runs the scalar, AVX2 and AVX-512 engines
+on a small example, and the wiping. It lacks one of the Arm intrinsics, so for that engine there is
+AddressSanitizer, which runs the tests on the computer's own engines and notices less. ThreadSanitizer runs the
+tests that use threads.
 
 ## Out of scope
 

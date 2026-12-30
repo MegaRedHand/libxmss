@@ -151,6 +151,100 @@ theorem Keygen.new.ok (seed : Array Std.U8 32#usize) (b : Std.U32) (l : Hashes) 
     cases hg
   exact ⟨h4 ▸ h.1, by rw [h4, h5]; exact h.2.1⟩
 
+private theorem Keygen.left.any (g : signer.Keygen) (hg : KeygenOk g) :
+    signer.Keygen.left g
+      ⦃ n => n.val = 2 ^ (g.b.val - min 10 g.b.val) - g.nodes.val.length ⦄ := by
+  have hb := hg.b_le
+  have hcount := hg.count
+  rw [signer.Keygen.left]
+  refine WP.spec_bind (cached.spec g.b) fun c hc ↦ ?_
+  refine WP.spec_bind (U32.sub_spec (by omega)) fun d hd ↦ ?_
+  have hd : d.val = g.b.val - min 10 g.b.val := by omega
+  refine WP.spec_bind (shift_one_usize.spec d (by omega)) fun n hn ↦ ?_
+  rw [← hd, ← hn] at hcount ⊢
+  refine WP.spec_mono (Usize.sub_spec (by simpa using hcount)) fun r hr ↦ ?_
+  simpa using hr.1
+
+/-- One thread appends as many nodes as it is asked for, whatever the ones before are. -/
+private theorem advance_loop0.any (seed : Array Std.U8 32#usize) (p : Array Std.U8 20#usize)
+    (k : dispatch.Engine) (height «to» : Std.U32) (hh : height.val ≤ 10)
+    (h : «to».val * 2 ^ height.val ≤ 2 ^ 32)
+    (h8 : ∀ j < «to».val, j * 2 ^ height.val + 8 ≤ 2 ^ 32) (n : ℕ)
+    (v : alloc.vec.Vec (Array Std.U8 20#usize)) (j : Std.U32) (hn : j.val + n = «to».val)
+    (hv : v.val.length = j.val) :
+    signer.Keygen.advance_loop0 seed p v «to» k height j ⦃ r => r.val.length = «to».val ⦄ := by
+  induction n generalizing v j with
+  | zero =>
+    rw [signer.Keygen.advance_loop0, ite_eq_right (by scalar_tac), WP.spec_ok]
+    omega
+  | succ n ih =>
+    rw [signer.Keygen.advance_loop0, ite_eq_left (by scalar_tac)]
+    refine WP.spec_bind (root.spec k p seed height j hh (h8 _ (by omega))
+      ((Nat.mul_le_mul_right _ (by omega)).trans h)) fun a _ ↦ ?_
+    refine WP.spec_bind (alloc.vec.Vec.push_spec v a (by scalar_tac)) fun v1 hv1 ↦ ?_
+    refine WP.spec_bind (U32.add_spec (by scalar_tac)) fun j1 hj1 ↦ ?_
+    have hj1 : j1.val = j.val + 1 := by simpa using hj1
+    exact ih v1 j1 (by omega) (by rw [hv1]; simp; omega)
+
+/-- `advance` returns whatever the nodes are, with `count` more of them, or all that were left. -/
+theorem Keygen.advance.any (g : signer.Keygen) (hg : KeygenOk g) (count threads : Std.Usize)
+    (hp : threads.val ≤ 1 ∨ ParallelRoots) :
+    signer.Keygen.advance g count threads ⦃ g' => KeygenOk g' ∧ g'.seed = g.seed ∧ g'.b = g.b ∧
+      g'.nodes.val.length =
+        min (g.nodes.val.length + count.val) (2 ^ (g.b.val - min 10 g.b.val)) ⦄ := by
+  have hb := hg.b_le
+  have hcount := hg.count
+  have hN : 2 ^ (g.b.val - min 10 g.b.val) ≤ 2 ^ 22 := Nat.pow_le_pow_right (by decide) (by omega)
+  have hm : 2 ^ 32 - 1 ≤ Usize.max := by scalar_tac
+  have hfit : 2 ^ (g.b.val - min 10 g.b.val) * 2 ^ min 10 g.b.val ≤ 2 ^ 32 := by
+    rw [← pow_add]
+    exact Nat.pow_le_pow_right (by decide) (by omega)
+  have h8 : ∀ j < 2 ^ (g.b.val - min 10 g.b.val), j * 2 ^ min 10 g.b.val + 8 ≤ 2 ^ 32 :=
+    fun j hj ↦ (node_bounds hb hj).1
+  generalize hNe : 2 ^ (g.b.val - min 10 g.b.val) = N at *
+  rw [signer.Keygen.advance]
+  simp only [lift, bind_ok, dispatch.Engine.detect]
+  have hfrom : (UScalar.cast .U32 (alloc.vec.Vec.len g.nodes)).val = g.nodes.val.length := by
+    rw [UScalar.cast_val_mod_pow_of_inBounds_eq .U32 _ (by simp; omega)]; simp
+  generalize UScalar.cast .U32 (alloc.vec.Vec.len g.nodes) = from' at hfrom ⊢
+  refine WP.spec_bind (Keygen.left.any g hg) fun left hleft ↦ ?_
+  rw [hNe] at hleft
+  refine WP.spec_bind (Pₘ := fun c : Std.Usize ↦
+      c.val = min count.val (N - g.nodes.val.length)) ?_ fun c hc ↦ ?_
+  · by_cases h : count < left
+    · rw [ite_eq_left h, WP.spec_ok]; scalar_tac
+    · rw [ite_eq_right h, WP.spec_ok]; scalar_tac
+  have hcast : (UScalar.cast .U32 c).val = c.val :=
+    UScalar.cast_val_mod_pow_of_inBounds_eq .U32 c (by simp; omega)
+  refine WP.spec_bind (U32.add_spec (by rw [hcast]; scalar_tac)) fun to' hto ↦ ?_
+  have hto : to'.val = min (g.nodes.val.length + count.val) N := by
+    rw [hto, hcast, hfrom, hc]; omega
+  refine WP.spec_bind (cached.spec g.b) fun height hh ↦ ?_
+  have hto1 : to'.val * 2 ^ height.val ≤ 2 ^ 32 := by
+    rw [hh]; exact (Nat.mul_le_mul_right _ (by omega)).trans hfit
+  have hto8 : ∀ j < to'.val, j * 2 ^ height.val + 8 ≤ 2 ^ 32 := by
+    rw [hh]; exact fun j hj ↦ h8 j (by omega)
+  have done : ∀ v : alloc.vec.Vec (Array Std.U8 20#usize), v.val.length = to'.val →
+      KeygenOk { g with nodes := v } ∧ v.val.length = min (g.nodes.val.length + count.val) N :=
+    fun v hl ↦ ⟨⟨hb, by simp only [hNe]; omega⟩, hl.trans hto⟩
+  by_cases ht : threads ≤ 1#usize
+  · rw [ite_eq_left ht]
+    refine WP.spec_bind (advance_loop0.any g.seed g.p _ height to' (by omega) hto1 hto8
+      (to'.val - from'.val) g.nodes from' (by omega) hfrom.symm) fun v hv ↦ ?_
+    rw [WP.spec_ok]
+    exact ⟨(done v hv).1, rfl, rfl, (done v hv).2⟩
+  · rw [ite_eq_right ht]
+    have hp : ParallelRoots := hp.resolve_left (by scalar_tac)
+    refine WP.spec_bind (hp threads g.p g.seed height from' to' (by scalar_tac)
+      (by omega) (by omega) (by omega) hto1 hto8) fun l hl ↦ ?_
+    have hll : l.val.length = to'.val - from'.val := by
+      rw [← level_length, hl, Keygen.nodes_length]
+    refine WP.spec_bind (advance_loop1.spec l g.nodes l.val.length 0#usize (by simp) (by omega))
+      fun v hv' ↦ ?_
+    rw [WP.spec_ok]
+    have hv : v.val.length = to'.val := by rw [hv']; simp; omega
+    exact ⟨(done v hv).1, rfl, rfl, (done v hv).2⟩
+
 private theorem Keygen.signer.any (g : signer.Keygen) (hg : KeygenOk g) (next : Std.U64) :
     signer.Keygen.signer g next ⦃ x =>
       if g.nodes.val.length = 2 ^ (g.b.val - min 10 g.b.val) then
@@ -160,16 +254,7 @@ private theorem Keygen.signer.any (g : signer.Keygen) (hg : KeygenOk g) (next : 
   have hb := hg.b_le
   have hcount := hg.count
   rw [signer.Keygen.signer]
-  refine WP.spec_bind (Pₘ := fun n : Std.Usize ↦
-      n.val = 2 ^ (g.b.val - min 10 g.b.val) - g.nodes.val.length) ?_ fun left hleft ↦ ?_
-  · rw [signer.Keygen.left]
-    refine WP.spec_bind (cached.spec g.b) fun c hc ↦ ?_
-    refine WP.spec_bind (U32.sub_spec (by omega)) fun d hd ↦ ?_
-    have hd : d.val = g.b.val - min 10 g.b.val := by omega
-    refine WP.spec_bind (shift_one_usize.spec d (by omega)) fun n hn ↦ ?_
-    rw [← hd, ← hn] at hcount ⊢
-    refine WP.spec_mono (Usize.sub_spec (by simpa using hcount)) fun r hr ↦ ?_
-    simpa using hr.1
+  refine WP.spec_bind (Keygen.left.any g hg) fun left hleft ↦ ?_
   by_cases hn : g.nodes.val.length = 2 ^ (g.b.val - min 10 g.b.val)
   swap
   · rw [ite_eq_left (show left > 0#usize by scalar_tac), WP.spec_ok, ite_eq_right hn]

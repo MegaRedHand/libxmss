@@ -20,6 +20,12 @@ test = false
 doc = false
 
 [[bin]]
+name = "vrf"
+path = "fuzz_targets/vrf.rs"
+test = false
+doc = false
+
+[[bin]]
 name = "signer"
 path = "fuzz_targets/signer.rs"
 test = false

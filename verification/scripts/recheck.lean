@@ -1,3 +1,11 @@
+/-
+Copyright (c) 2023 Kim Morrison. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE-APACHE.
+Authors: Kim Morrison, Sebastian Ullrich
+
+From `LeanChecker.lean` of Lean 4.36, `replayFromImports`. Changed: it takes modules as arguments only, checks
+each in turn, does not free their memory, and prints how many declarations each has.
+-/
 import Lean.Replay
 
 /-! Runs Lean's kernel again on every definition and theorem of the given compiled modules, over
