@@ -389,7 +389,7 @@ INTEL = [
 ]
 
 
-KERNELS = {"neon.rs": "arm64", "avx2.rs": "avx2", "avx512.rs": "avx512f"}
+KERNELS = {"neon.rs": {"arm64"}, "avx2.rs": {"avx2"}, "avx512.rs": {"avx512f"}}
 
 # (what, file, text, replacement)
 KRAKEN = [
@@ -413,10 +413,12 @@ KRAKEN = [
 ]
 
 
-def needed(path, definition):
-    """What the CPU must have for this bug to run, if anything."""
+def needed(what, path, definition):
+    """What the CPU must have one of for this bug to run, if anything."""
     if definition == "ternary" or "._mm512" in definition:
-        return "avx512f"
+        return {"avx512f"}
+    if "in registers" in what:  # only the kernels with `HOLDS_A_STATE` run this code
+        return {"arm64", "avx512f"}
     return KERNELS.get(pathlib.Path(path).name)
 
 
@@ -546,9 +548,9 @@ def main(names, part=0, parts=1):
                 if not (tried and passes):
                     sys.exit(f"{out[-4000:]}\n{name}: the check does not pass without any bug")
                 for what, path, where, old, new, check in bugs:
-                    needs = needed(path, where) if name != "proof" else None  # a proof runs nothing
-                    if needs and needs not in cpu():
-                        print(f"{name}: not tried, as this CPU has no {needs}: {what}", flush=True)
+                    needs = needed(what, path, where) if name != "proof" else None  # a proof runs nothing
+                    if needs and not needs & cpu():
+                        print(f"{name}: not tried, as this CPU has no {' or '.join(sorted(needs))}: {what}", flush=True)
                         continue
                     source = (copy / path).read_text(encoding="utf-8")
                     planted = replace(source, old, new, where)
