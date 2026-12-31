@@ -17,15 +17,22 @@ miri() {
 }
 
 # Everything but tests/stack.rs, which reads below its own stack on purpose.
+FLAGS=
 sanitizer() {
   kind=$1; shift
-  RUSTFLAGS="-Zsanitizer=$kind" CARGO_TARGET_DIR="target/$kind" cargo "+$NIGHTLY" test --release -p libxmss \
+  RUSTFLAGS="-Zsanitizer=$kind $FLAGS" CARGO_TARGET_DIR="target/$kind" cargo "+$NIGHTLY" test --release -p libxmss \
     --target "$HOST" "$@"
 }
 address() { sanitizer address --lib --test counter --test engines --test keccak --test no_threads --test scheme \
   --test signer --test vrf --test wipe; }
 # It must see the standard library's synchronization, so this builds it again.
-thread() { sanitizer thread -Zbuild-std --test engines --test no_threads --test signer --test vrf; }
+# On Arm Linux that also instruments the functions for atomics that ThreadSanitizer calls while it starts, and every
+# program crashes before `main`: without outline-atomics nothing uses them.
+thread() {
+  case $HOST in aarch64-*-linux-*) FLAGS=-Ctarget-feature=-outline-atomics ;; esac
+  sanitizer thread -Zbuild-std --test engines --test no_threads --test signer --test vrf
+  FLAGS=
+}
 
 # cargo-fuzz builds with AddressSanitizer. A minute each only notices what is easy to find.
 fuzz() {
