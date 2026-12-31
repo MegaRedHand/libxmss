@@ -5,27 +5,37 @@ on:
     branches: [ci-fixes]
 permissions:
   contents: read
+env:
+  NIGHTLY: nightly-2026-11-30
 jobs:
-  thread:
+  backtrace:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
-    env:
-      NIGHTLY: nightly-2026-11-30
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install "$NIGHTLY" --profile minimal --component miri,rust-src
-      - run: tools/memory-checks.sh thread
-      - name: Control, the same program with and without address randomization
-        if: always()
-        run: |
-          uname -r; sysctl vm.mmap_rnd_bits || true
-          bin=$(find target/thread -type f -name 'engines-*' -perm -u+x | head -1); echo "$bin"
-          for i in 1 2 3 4 5; do "$bin" --list >/dev/null 2>&1 && r=0 || r=$?; echo "randomized: exit $r"; done
-          for i in 1 2 3 4 5; do setarch "$(uname -m)" -R "$bin" --list >/dev/null 2>&1 && r=0 || r=$?; echo "fixed: exit $r"; done
-  planted:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+      - run: rustup toolchain install "$NIGHTLY" --profile minimal --component rust-src
+      - run: which gdb || (sudo apt-get update -qq && sudo apt-get install -y -qq gdb)
+      - run: tools/memory-checks.sh thread || true
+      - run: |
+          bin=$(find target/thread -type f -name 'engines-*' -perm -u+x | head -1)
+          gdb -batch -ex run -ex 'bt 25' -ex 'info registers x0 x1 x8 x16 x17 x30 sp pc' -ex 'x/6i $pc-12' -ex 'info sharedlibrary' --args "$bin" --list 2>&1 | sed 's/^/GDB /'
+  trivial:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - run: grep -m1 'model name' /proc/cpuinfo; grep -q avx512f /proc/cpuinfo && echo 'has avx512f' || echo 'no avx512f'
-      - run: python3 -I verification/scripts/planted_bugs.py rust --part=2/5
+      - run: rustup toolchain install "$NIGHTLY" --profile minimal --component rust-src
+      - run: rustup toolchain install nightly-2026-09-17 --profile minimal --component rust-src
+      - run: |
+          cargo new -q trivial && cd trivial
+          try() {
+            name=$1; tc=$2; flags=$3; shift 3
+            if RUSTFLAGS="-Zsanitizer=thread $flags" CARGO_TARGET_DIR="t-$name" cargo "+$tc" build -q --release \
+              --target aarch64-unknown-linux-gnu "$@" > "$name.log" 2>&1
+            then "t-$name"/aarch64-unknown-linux-gnu/release/trivial >/dev/null 2>&1 && r=0 || r=$?; echo "TRY $name: exit $r"
+            else echo "TRY $name: does not build"; tail -5 "$name.log" | sed 's/^/TRY   /'; fi
+          }
+          try build-std "$NIGHTLY" "" -Zbuild-std
+          try build-std-no-outline-atomics "$NIGHTLY" "-Ctarget-feature=-outline-atomics" -Zbuild-std
+          try build-std-lse "$NIGHTLY" "-Ctarget-feature=+lse" -Zbuild-std
+          try prebuilt-std "$NIGHTLY" "-Cunsafe-allow-abi-mismatch=sanitizer"
+          try build-std-older nightly-2026-09-17 "" -Zbuild-std

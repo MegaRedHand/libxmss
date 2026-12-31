@@ -19,17 +19,13 @@ miri() {
 # Everything but tests/stack.rs, which reads below its own stack on purpose.
 sanitizer() {
   kind=$1; shift
-  RUSTFLAGS="-Zsanitizer=$kind" CARGO_TARGET_DIR="target/$kind" $FIXED cargo "+$NIGHTLY" test --release -p libxmss \
+  RUSTFLAGS="-Zsanitizer=$kind" CARGO_TARGET_DIR="target/$kind" cargo "+$NIGHTLY" test --release -p libxmss \
     --target "$HOST" "$@"
 }
-address() { FIXED=; sanitizer address --lib --test counter --test engines --test keccak --test no_threads --test scheme \
+address() { sanitizer address --lib --test counter --test engines --test keccak --test no_threads --test scheme \
   --test signer --test vrf --test wipe; }
-# It must see the standard library's synchronization, so this builds it again. On Linux it runs without address
-# randomization: ThreadSanitizer needs its memory at fixed places, and crashed before the first test on Arm.
-thread() {
-  FIXED=; [ "$(uname)" != Linux ] || FIXED="setarch $(uname -m) -R"
-  sanitizer thread -Zbuild-std --test engines --test no_threads --test signer --test vrf
-}
+# It must see the standard library's synchronization, so this builds it again.
+thread() { sanitizer thread -Zbuild-std --test engines --test no_threads --test signer --test vrf; }
 
 # cargo-fuzz builds with AddressSanitizer. A minute each only notices what is easy to find.
 fuzz() {
