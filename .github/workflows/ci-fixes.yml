@@ -18,9 +18,12 @@ jobs:
       - uses: actions/checkout@v7
       - run: |
           echo "REPRO $(grep -m1 'model name' /proc/cpuinfo) avx512f=$(grep -c avx512f /proc/cpuinfo) $(rustc -V)"
-          cargo test --release -p libxmss --test stackrepro -- --nocapture 2>&1 | grep -E 'REPRO|^error|test result'
           cargo test --release -p libxmss --test stack --no-run 2> build.log
           b=$(sed -n 's/.*Executable.*(\(.*\))/\1/p' build.log)
-          run() { f=0; for i in $(seq 1 60); do "$b" "$@" > o.log 2>&1 || { f=$((f+1)); grep -E 'parts, as' o.log | head -1; }; done; echo "REPRO original stack test $*: failed $f of 60 runs"; }
+          run() { f=0; n=0; end=$(( $(date +%s) + 60 )); while [ $(date +%s) -lt $end ]; do n=$((n+1)); "$b" "$@" > o.log 2>&1 || { f=$((f+1)); grep -E 'parts, as' o.log | head -1; }; done; echo "REPRO fixed stack test $*: failed $f of $n runs"; [ $f = 0 ]; }
           run
-          run --skip a_leak_is_found
+          run key_generation signing a_leak_is_found --exact
+          sed -i '/pub fn advance(/{n;/_wipe = WipeStack/d}' crates/xmss/src/signer.rs
+          git diff --stat -- crates
+          if cargo test --release -p libxmss --test stack -- key_generation --exact > bug.log 2>&1; then echo "REPRO real leak: MISSED"; exit 1
+          else echo "REPRO real leak: caught, $(grep 'parts, as' bug.log)"; fi
