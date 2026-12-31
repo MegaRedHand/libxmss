@@ -8,34 +8,39 @@ permissions:
 env:
   NIGHTLY: nightly-2026-11-30
 jobs:
-  backtrace:
+  thread:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install "$NIGHTLY" --profile minimal --component rust-src
-      - run: which gdb || (sudo apt-get update -qq && sudo apt-get install -y -qq gdb)
-      - run: tools/memory-checks.sh thread || true
-      - run: |
-          bin=$(find target/thread -type f -name 'engines-*' -perm -u+x | head -1)
-          gdb -batch -ex run -ex 'bt 25' -ex 'info registers x0 x1 x8 x16 x17 x30 sp pc' -ex 'x/6i $pc-12' -ex 'info sharedlibrary' --args "$bin" --list 2>&1 | sed 's/^/GDB /'
-  trivial:
+      - run: rustup toolchain install "$NIGHTLY" --profile minimal --component miri,rust-src
+      - run: tools/memory-checks.sh address thread
+  race:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
       - run: rustup toolchain install "$NIGHTLY" --profile minimal --component rust-src
-      - run: rustup toolchain install nightly-2026-09-17 --profile minimal --component rust-src
       - run: |
-          cargo new -q trivial && cd trivial
-          try() {
-            name=$1; tc=$2; flags=$3; shift 3
-            if RUSTFLAGS="-Zsanitizer=thread $flags" CARGO_TARGET_DIR="t-$name" cargo "+$tc" build -q --release \
-              --target aarch64-unknown-linux-gnu "$@" > "$name.log" 2>&1
-            then "t-$name"/aarch64-unknown-linux-gnu/release/trivial >/dev/null 2>&1 && r=0 || r=$?; echo "TRY $name: exit $r"
-            else echo "TRY $name: does not build"; tail -5 "$name.log" | sed 's/^/TRY   /'; fi
+          cargo new -q race && cd race
+          cat > src/main.rs <<'R'
+          use std::sync::atomic::{AtomicU64, Ordering::*};
+          static mut X: u64 = 0;
+          static A: AtomicU64 = AtomicU64::new(0);
+          fn main() {
+              let racy = std::env::args().len() > 1;
+              std::thread::scope(|s| {
+                  for _ in 0..2 {
+                      s.spawn(move || for _ in 0..1000 {
+                          if racy { unsafe { *(&raw mut X) += 1 } } else { A.fetch_add(1, AcqRel); }
+                      });
+                  }
+              });
+              println!("{} {}", unsafe { *(&raw const X) }, A.load(Acquire));
           }
-          try build-std "$NIGHTLY" "" -Zbuild-std
-          try build-std-no-outline-atomics "$NIGHTLY" "-Ctarget-feature=-outline-atomics" -Zbuild-std
-          try build-std-lse "$NIGHTLY" "-Ctarget-feature=+lse" -Zbuild-std
-          try prebuilt-std "$NIGHTLY" "-Cunsafe-allow-abi-mismatch=sanitizer"
-          try build-std-older nightly-2026-09-17 "" -Zbuild-std
+          R
+          RUSTFLAGS="-Zsanitizer=thread -Ctarget-feature=-outline-atomics" cargo "+$NIGHTLY" build -q --release \
+            --target aarch64-unknown-linux-gnu -Zbuild-std
+          bin=target/aarch64-unknown-linux-gnu/release/race
+          $bin > ok.log 2>&1 && r=0 || r=$?; echo "TRY atomics only: exit $r, races reported: $(grep -c 'WARNING: ThreadSanitizer: data race' ok.log || true)"
+          $bin racy > racy.log 2>&1 && s=0 || s=$?; echo "TRY planted race: exit $s, races reported: $(grep -c 'WARNING: ThreadSanitizer: data race' racy.log || true)"
+          [ $r = 0 ] && [ $s != 0 ]
