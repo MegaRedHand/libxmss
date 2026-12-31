@@ -27,6 +27,13 @@ fn copy_below(out: &mut [u8]) {
     }
 }
 
+/// Zeroes what `copy_below` reads. A new thread can get the stack of one that finished, with what another test
+/// left there.
+#[inline(never)]
+fn clear_below() {
+    std::hint::black_box([0u8; DEPTH]);
+}
+
 type Secrets = Vec<(&'static str, Vec<u8>)>;
 
 /// The secrets of a key over `2^b` leaves.
@@ -74,6 +81,7 @@ fn left_by<T>(
     std::thread::scope(|scope| {
         let thread = std::thread::Builder::new().stack_size(8 << 20);
         let run = || {
+            clear_below();
             let value = work();
             copy_below(&mut stack);
             drop(value);
