@@ -5,65 +5,22 @@ on:
     branches: [ci-fixes]
 permissions:
   contents: read
-env:
-  NIGHTLY: nightly-2026-11-30
 jobs:
-  race:
-    name: race-${{ matrix.os }}
+  stack:
+    name: stack-${{ matrix.n }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04-arm, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+        n: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - run: rustup toolchain install "$NIGHTLY" --profile minimal --component rust-src
-      - run: rustup toolchain install nightly-2026-09-17 --profile minimal --component rust-src
+      - uses: actions/checkout@v7
       - run: |
-          cargo new -q race && cd race
-          cat > src/main.rs <<'R'
-          use std::{hint::black_box, sync::{Barrier, atomic::{AtomicU64, Ordering::*}}};
-          static mut X: u64 = 0;
-          static A: AtomicU64 = AtomicU64::new(0);
-          fn main() {
-              let kind = std::env::args().nth(1).unwrap();
-              let kind = kind.as_str();
-              let start = Barrier::new(2);
-              let start = &start;
-              std::thread::scope(|s| {
-                  for _ in 0..2 {
-                      s.spawn(move || {
-                          if kind == "overlap" { start.wait(); }
-                          for _ in 0..100_000 {
-                              match kind {
-                                  "atomic" => { A.fetch_add(1, AcqRel); }
-                                  _ => unsafe { let p = black_box(&raw mut X); *p += 1 },
-                              }
-                          }
-                      });
-                  }
-              });
-              println!("{} {}", unsafe { *(&raw const X) }, A.load(Acquire));
-          }
-          R
-          H=$(rustc -vV | sed -n 's/^host: //p')
-          try() {
-            name=$1; tc=$2; flags=$3; shift 3
-            RUSTFLAGS="-Zsanitizer=thread $flags" CARGO_TARGET_DIR="t-$name" cargo "+$tc" build -q --release \
-              --target "$H" "$@" > "$name.log" 2>&1 || { echo "TRY $name: does not build"; tail -4 "$name.log" | sed 's/^/TRY   /'; return 0; }
-            b="t-$name/$H/release/race"
-            echo "TRY $name: instrumented calls in main program: $(objdump -d "$b" | grep -cE '(bl|call).*<__tsan_(read|write|unaligned)' || true)"
-            for kind in atomic plain overlap; do
-              res=
-              for i in 1 2 3 4 5; do "$b" $kind > out.log 2>&1 && r=0 || r=$?; res="$res $r/$(grep -c 'data race' out.log || true)"; done
-              echo "TRY $name $kind (exit/races, 5 runs):$res"
-            done
-            tail -3 out.log | sed 's/^/TRY   last: /'
-          }
-          case $H in aarch64*)
-            try fix "$NIGHTLY" "-Ctarget-feature=-outline-atomics" -Zbuild-std
-            try fix-debug "$NIGHTLY" "-Ctarget-feature=-outline-atomics -Copt-level=0" -Zbuild-std ;;
-          esac
-          try prebuilt "$NIGHTLY" "-Cunsafe-allow-abi-mismatch=sanitizer"
-          try older nightly-2026-09-17 "" -Zbuild-std
-          case $H in x86_64*) try plain "$NIGHTLY" "" -Zbuild-std ;; esac
+          echo "REPRO $(grep -m1 'model name' /proc/cpuinfo) avx512f=$(grep -c avx512f /proc/cpuinfo) $(rustc -V)"
+          cargo test --release -p libxmss --test stackrepro -- --nocapture 2>&1 | grep -E 'REPRO|^error|test result'
+          cargo test --release -p libxmss --test stack --no-run 2> build.log
+          b=$(sed -n 's/.*Executable.*(\(.*\))/\1/p' build.log)
+          run() { f=0; for i in $(seq 1 60); do "$b" "$@" > o.log 2>&1 || { f=$((f+1)); grep -E 'parts, as' o.log | head -1; }; done; echo "REPRO original stack test $*: failed $f of 60 runs"; }
+          run
+          run --skip a_leak_is_found
