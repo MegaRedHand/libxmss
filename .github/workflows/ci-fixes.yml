@@ -1,0 +1,31 @@
+# Temporary, for the branch ci-fixes: delete before merging.
+name: CI fixes
+on:
+  push:
+    branches: [ci-fixes]
+permissions:
+  contents: read
+jobs:
+  thread:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    env:
+      NIGHTLY: nightly-2026-11-30
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install "$NIGHTLY" --profile minimal --component miri,rust-src
+      - run: tools/memory-checks.sh thread
+      - name: Control, the same program with and without address randomization
+        if: always()
+        run: |
+          uname -r; sysctl vm.mmap_rnd_bits || true
+          bin=$(find target/thread -type f -name 'engines-*' -perm -u+x | head -1); echo "$bin"
+          for i in 1 2 3 4 5; do "$bin" --list >/dev/null 2>&1 && r=0 || r=$?; echo "randomized: exit $r"; done
+          for i in 1 2 3 4 5; do setarch "$(uname -m)" -R "$bin" --list >/dev/null 2>&1 && r=0 || r=$?; echo "fixed: exit $r"; done
+  planted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: grep -m1 'model name' /proc/cpuinfo; grep -q avx512f /proc/cpuinfo && echo 'has avx512f' || echo 'no avx512f'
+      - run: python3 -I verification/scripts/planted_bugs.py rust --part=2/5
