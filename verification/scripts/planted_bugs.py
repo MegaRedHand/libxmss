@@ -479,8 +479,13 @@ def proofs(project, code, modules):
     return check
 
 
+def partial(machine, has):
+    """`--partial` on an x86-64 CPU without AVX-512: the bugs in those instructions are not tried either."""
+    return "--partial" if machine == "x86_64" and "avx512f" not in has else ""
+
+
 def instructions(copy):
-    passes, out = run(["make", "instructions"], copy / "verification")
+    passes, out = run(["make", "instructions"], copy / "verification", PARTIAL=partial(platform.machine(), cpu()))
     return passes or "the model differs from the CPU" in out, passes, out
 
 

@@ -1,7 +1,7 @@
 import unittest
 
 from planted_bugs import (ARM, FUNS, INSTRUCTIONS, INTEL, LEAN, PROOF, PROOF_X86_64, ROOT, RUST, X86_64,
-                          needed, replace)
+                          needed, partial, replace)
 
 
 class PlantedBugs(unittest.TestCase):
@@ -24,6 +24,11 @@ class PlantedBugs(unittest.TestCase):
     def test_rounds_in_registers_need_32_registers(self):
         bugs = [what for what, file, *_ in RUST if needed(what, file, "") == {"arm64", "avx512f"}]
         self.assertEqual(len(bugs), 2)
+
+    def test_only_a_cpu_without_avx512_may_skip_instructions(self):
+        self.assertEqual(partial("x86_64", {"x86_64", "avx2"}), "--partial")
+        self.assertEqual(partial("x86_64", {"x86_64", "avx2", "avx512f"}), "")
+        self.assertEqual(partial("arm64", {"arm64"}), "")
 
 
 if __name__ == "__main__":
