@@ -107,11 +107,11 @@ statements:
 
 recheck: assemble-x86_64 $(PROJECTS:%=recheck-%)
 
-# Every module by its name: a compiled file may be left from a source that is gone. A few in each
-# process, which does not free what the modules import.
+# Every module by its name: a compiled file may be left from a source that is gone. Three in each
+# process, which does not free what the modules import: five need 15 GB, all that a runner of CI has.
 recheck-%:
 	cd $* && lake build && find Libxmss -name '*.lean' | sort | sed 's/\.lean$$//; s|/|.|g' \
-	  | xargs -n 5 lake env lean --run ../scripts/recheck.lean
+	  | xargs -n 3 lake env lean --run ../scripts/recheck.lean
 
 difftest:
 	cd lean && lake build
